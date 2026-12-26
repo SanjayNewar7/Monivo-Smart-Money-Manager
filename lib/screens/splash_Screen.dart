@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'dart:math';
 import '../utils/app_colors.dart';
 import '../services/storage_service.dart';
-import '../services/automatic_notification_service.dart';
 import '../services/auth_service.dart';
-import '../models/user_model.dart';
+import '../services/dashboard_service.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({Key? key}) : super(key: key);
@@ -65,7 +64,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _checkLoginStatus() async {
-    await Future.delayed(const Duration(milliseconds: 2500));
+    final minimumSplash = Future.delayed(const Duration(milliseconds: 1200));
 
     if (!mounted) return;
 
@@ -73,30 +72,26 @@ class _SplashScreenState extends State<SplashScreen>
     final isLoggedIn = await AuthService.isLoggedIn();
     final user = await StorageService.getUser();
 
+    if (isLoggedIn && user != null) {
+      try {
+        await DashboardService.load();
+      } catch (_) {
+        // Dashboard will show its retry state if local data is malformed.
+      }
+    }
+    await minimumSplash;
+    if (!mounted) return;
+
     if (isFirstLaunch) {
       // First time user - go to onboarding
       Navigator.pushReplacementNamed(context, '/onboarding');
     } else if (isLoggedIn && user != null) {
       // User is logged in - go to dashboard
-      _loadDataAndScheduleNotifications(user);
       Navigator.pushReplacementNamed(context, '/dashboard');
     } else {
       // User needs to login
       Navigator.pushReplacementNamed(context, '/login');
     }
-  }
-
-  Future<void> _loadDataAndScheduleNotifications(UserProfile user) async {
-    final transactions = await StorageService.getTransactions();
-    final budgets = await StorageService.getBudgets();
-    final goals = await StorageService.getSavingsGoals();
-
-    await AutomaticNotificationService().scheduleAllNotifications(
-      user: user,
-      transactions: transactions,
-      budgets: budgets,
-      goals: goals,
-    );
   }
 
   @override
@@ -225,7 +220,7 @@ class _SplashScreenState extends State<SplashScreen>
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(
                     3,
-                        (index) => Container(
+                    (index) => Container(
                       margin: const EdgeInsets.symmetric(horizontal: 6),
                       width: 10,
                       height: 10,

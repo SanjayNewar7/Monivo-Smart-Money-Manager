@@ -1,5 +1,5 @@
 import 'dart:math';
-
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
@@ -1005,6 +1005,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
 
     // 2. Consistency Score
     if (savings.length > 1) {
+      if (savings.isEmpty) return insights;
       final savingsMean = savings.reduce((a, b) => a + b) / savings.length;
       final savingsVariance = savings.map((v) => pow(v - savingsMean, 2)).reduce((a, b) => a + b) / savings.length;
       final savingsStdDev = sqrt(savingsVariance);
@@ -2649,7 +2650,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                             child: Icon(Icons.insert_chart_outlined, color: theme.primaryColor, size: 20),
                           ),
                           const SizedBox(width: 12),
-                          Text('Cash Flow Insights', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.primaryColor)),
+                          Text('AI Cash Flow Insights', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.primaryColor)),
                         ],
                       ),
                       const SizedBox(height: 16),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -591,8 +592,24 @@ class NotificationService {
   // CANCEL NOTIFICATIONS IN RANGE
   // ==============================
   Future<void> cancelNotificationsInRange(int startId, int endId) async {
-    for (int id = startId; id <= endId; id++) {
-      await _notificationsPlugin.cancel(id);
+    final pending = await _notificationsPlugin.pendingNotificationRequests();
+    var active = <ActiveNotification>[];
+    try {
+      active = await _notificationsPlugin.getActiveNotifications();
+    } on PlatformException catch (error) {
+      // Android 5 supports scheduled notifications but not active inventory.
+      if (error.code != 'unsupported_os_version') rethrow;
+    } on UnimplementedError {
+      // Active inventory is not implemented by the Linux plugin.
+    }
+    final ids = <int>{
+      ...pending.map((notification) => notification.id),
+      ...active.map((notification) => notification.id).whereType<int>(),
+    };
+    for (final id in ids) {
+      if (id >= startId && id <= endId) {
+        await _notificationsPlugin.cancel(id);
+      }
     }
     debugPrint('✅ Cancelled notifications from $startId to $endId');
   }

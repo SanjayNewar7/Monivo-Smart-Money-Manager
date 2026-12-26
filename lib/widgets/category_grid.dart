@@ -18,20 +18,22 @@ class CategoryGrid extends StatelessWidget {
   }) : super(key: key);
 
   @override
+  @override
   Widget build(BuildContext context) {
     return GridView.builder(
+      padding: EdgeInsets.zero, // 🔥 Removes hidden top spacing
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 4,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
+        childAspectRatio: 0.85,
       ),
       itemCount: categories.length,
       itemBuilder: (context, index) {
         final category = categories[index];
         final isSelected = selectedCategory == category.name;
-        final categoryColor = CategoryService.getCategoryColor(category.name);
 
         return GestureDetector(
           onTap: () => onCategorySelected(category.name),
@@ -43,18 +45,15 @@ class CategoryGrid extends StatelessWidget {
                   : AppColors.primaryBlue
                   : AppColors.lightGray,
               borderRadius: BorderRadius.circular(16),
-              border: !isSelected
-                  ? Border.all(color: Colors.transparent)
-                  : null,
             ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.center, // 🔥 Cleaner alignment
               children: [
                 Text(
                   category.icon,
                   style: const TextStyle(fontSize: 28),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2), // tight spacing
                 Text(
                   category.name.split(' ')[0],
                   style: TextStyle(

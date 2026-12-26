@@ -12,6 +12,7 @@ class TransactionTile extends StatelessWidget {
   final String categoryIcon; // Added
   final Color categoryColor; // Added
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -22,6 +23,7 @@ class TransactionTile extends StatelessWidget {
     required this.categoryIcon, // Required
     required this.categoryColor, // Required
     this.onTap,
+    this.onLongPress,
     this.onEdit,
     this.onDelete,
   }) : super(key: key);
@@ -34,6 +36,7 @@ class TransactionTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -102,7 +105,9 @@ class TransactionTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    transaction.note.isNotEmpty ? transaction.note : 'No description',
+                    transaction.note.isNotEmpty
+                        ? transaction.note
+                        : 'No description',
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
@@ -201,7 +206,8 @@ class TransactionGroupTile extends StatelessWidget {
                 transaction: transaction,
                 currency: currency,
                 categoryIcon: categoryIcons[transaction.category] ?? '📦',
-                categoryColor: categoryColors[transaction.category] ?? AppColors.textSecondary,
+                categoryColor: categoryColors[transaction.category] ??
+                    AppColors.textSecondary,
               );
             }).toList(),
           ),
@@ -266,7 +272,9 @@ class TransactionSummaryTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  transaction.note.isNotEmpty ? transaction.note : 'No description',
+                  transaction.note.isNotEmpty
+                      ? transaction.note
+                      : 'No description',
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.textSecondary,

@@ -10,8 +10,11 @@ import 'package:printing/printing.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:permission_handler/permission_handler.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../utils/app_colors.dart';
 import '../services/storage_service.dart';
+import '../services/dashboard_service.dart';
+import 'add_transaction_screen.dart';
 import '../services/category_service.dart';
 import '../widgets/main_layout.dart';
 import '../widgets/transaction_tile.dart';
@@ -41,13 +44,21 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   void initState() {
     super.initState();
+    DashboardService.changes.addListener(_loadData);
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    DashboardService.changes.removeListener(_loadData);
+    super.dispose();
   }
 
   Future<void> _loadData() async {
     final user = await StorageService.getUser();
     final transactions = await StorageService.getTransactions();
     final categories = await StorageService.getCategories();
+    if (!mounted) return;
     setState(() {
       _user = user;
       _transactions = transactions;
@@ -55,11 +66,117 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     });
   }
 
+  Future<void> _showAutoSource(Transaction transaction) async {
+    final isSms = transaction.sourcePackage == null ||
+        (transaction.sourcePackage != 'com.f1soft.esewa' &&
+            transaction.sourcePackage != 'com.khalti');
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Recorded from notification',
+                    style:
+                        TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                Text('Source: ${transaction.account}'),
+                Text(
+                    'Received: ${DateFormat('MMM d, yyyy · h:mm a').format(transaction.date)}'),
+                Text('Category: ${transaction.category}'),
+                Text('Remark: ${transaction.note}'),
+                const SizedBox(height: 12),
+                const Text(
+                    'Monivo does not read or save SMS message text. Check the sender and time in your messaging app to verify this record.'),
+                if (isSms) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () async {
+                      final uri =
+                          Uri(scheme: 'smsto', path: transaction.account);
+                      try {
+                        if (!await launchUrl(uri)) throw StateError('No SMS app');
+                      } catch (_) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Could not open the SMS app')),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.sms_outlined),
+                    label: const Text('Open sender conversation'),
+                  ),
+                ],
+              ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAutoActions(Transaction transaction) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          leading: const Icon(Icons.edit_outlined),
+          title: const Text('Edit transaction'),
+          onTap: () async {
+            Navigator.pop(sheetContext);
+            final changed = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      AddTransactionScreen(transaction: transaction),
+                ));
+            if (changed == true) {
+              DashboardService.clearCache(notify: true);
+            }
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.delete_outline, color: AppColors.error),
+          title: const Text('Delete transaction',
+              style: TextStyle(color: AppColors.error)),
+          onTap: () async {
+            Navigator.pop(sheetContext);
+            final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                      title: const Text('Delete transaction?'),
+                      content: const Text(
+                          'This will remove the record and update its account balance.'),
+                      actions: [
+                        TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            child: const Text('No')),
+                        TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: const Text('Yes, delete')),
+                      ],
+                    ));
+            if (confirmed == true) {
+              await StorageService.deleteTransaction(transaction);
+              DashboardService.clearCache(notify: true);
+            }
+          },
+        ),
+      ])),
+    );
+  }
+
   // Helper method to get category icon from stored categories
   String _getCategoryIcon(String categoryName) {
     try {
       final category = _categories.firstWhere(
-            (c) => c.name == categoryName,
+        (c) => c.name == categoryName,
         orElse: () => Category(
           id: 'temp',
           name: categoryName,
@@ -79,7 +196,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Color _getCategoryColor(String categoryName) {
     try {
       final category = _categories.firstWhere(
-            (c) => c.name == categoryName,
+        (c) => c.name == categoryName,
         orElse: () => Category(
           id: 'temp',
           name: categoryName,
@@ -116,7 +233,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  Map<String, List<Transaction>> _groupTransactionsByDate(List<Transaction> transactions) {
+  Map<String, List<Transaction>> _groupTransactionsByDate(
+      List<Transaction> transactions) {
     final Map<String, List<Transaction>> grouped = {};
     for (var transaction in transactions) {
       final dateKey = DateFormat('MMMM d, yyyy').format(transaction.date);
@@ -178,7 +296,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     // Remove emojis and other special characters that might cause PDF issues
     // This regex matches most emojis and special characters
     final cleanText = text.replaceAll(RegExp(r'[^\x00-\x7F]+'), '').trim();
-    return cleanText.isEmpty ? text.replaceAll(RegExp(r'[^\w\s\-.,]'), '') : cleanText;
+    return cleanText.isEmpty
+        ? text.replaceAll(RegExp(r'[^\w\s\-.,]'), '')
+        : cleanText;
   }
 
   // Generate filename in the required format
@@ -197,7 +317,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   // Check if file exists and generate unique name with counter
-  Future<String> _getUniqueFileName(String directoryPath, String baseFileName) async {
+  Future<String> _getUniqueFileName(
+      String directoryPath, String baseFileName) async {
     final directory = Directory(directoryPath);
     if (!await directory.exists()) {
       await directory.create(recursive: true);
@@ -258,7 +379,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     children: [
                       const Text(
                         'PDF generated successfully!',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -267,7 +389,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             ),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             margin: const EdgeInsets.all(16),
             duration: const Duration(seconds: 2),
           ),
@@ -378,14 +501,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     final openingBalance = statementData.isNotEmpty
         ? (statementData.first['balance'] -
-        (statementData.first['credit'] - statementData.first['debit']))
+            (statementData.first['credit'] - statementData.first['debit']))
         : 0.0;
-    final closingBalance = statementData.isNotEmpty
-        ? statementData.last['balance']
-        : 0.0;
+    final closingBalance =
+        statementData.isNotEmpty ? statementData.last['balance'] : 0.0;
 
     // Load the app icon for PDF
-    final ByteData imageData = await rootBundle.load('assets/icons/monivoappicon.png');
+    final ByteData imageData =
+        await rootBundle.load('assets/icons/monivoappicon.png');
     final Uint8List imageBytes = imageData.buffer.asUint8List();
     final pw.MemoryImage image = pw.MemoryImage(imageBytes);
 
@@ -443,7 +566,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                     pw.Text(
                       '${_startDate != null ? DateFormat('dd MMM yyyy').format(_startDate!) : 'All Time'} - '
-                          '${_endDate != null ? DateFormat('dd MMM yyyy').format(_endDate!) : 'Present'}',
+                      '${_endDate != null ? DateFormat('dd MMM yyyy').format(_endDate!) : 'Present'}',
                       style: pw.TextStyle(
                         fontSize: 12,
                         fontWeight: pw.FontWeight.bold,
@@ -457,7 +580,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
             // Account Details Row
             pw.Container(
-              padding: const pw.EdgeInsets.symmetric(vertical: 15, horizontal: 10),
+              padding:
+                  const pw.EdgeInsets.symmetric(vertical: 15, horizontal: 10),
               decoration: pw.BoxDecoration(
                 color: PdfColors.grey100,
                 borderRadius: pw.BorderRadius.circular(8),
@@ -470,7 +594,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     children: [
                       pw.Text(
                         'Account Name:',
-                        style: pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+                        style: pw.TextStyle(
+                            fontSize: 10, color: PdfColors.grey700),
                       ),
                       pw.Text(
                         _user?.name ?? 'User',
@@ -486,7 +611,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     children: [
                       pw.Text(
                         'Account Currency:',
-                        style: pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+                        style: pw.TextStyle(
+                            fontSize: 10, color: PdfColors.grey700),
                       ),
                       pw.Text(
                         currency.code,
@@ -503,7 +629,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     children: [
                       pw.Text(
                         'Opening Balance:',
-                        style: pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+                        style: pw.TextStyle(
+                            fontSize: 10, color: PdfColors.grey700),
                       ),
                       pw.Text(
                         '${currency.code} ${_formatNumber(openingBalance)}',
@@ -520,7 +647,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     children: [
                       pw.Text(
                         'Closing Balance:',
-                        style: pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+                        style: pw.TextStyle(
+                            fontSize: 10, color: PdfColors.grey700),
                       ),
                       pw.Text(
                         '${currency.code} ${_formatNumber(closingBalance)}',
@@ -539,18 +667,37 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
             // Table Header
             pw.Container(
-              padding: const pw.EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              padding:
+                  const pw.EdgeInsets.symmetric(vertical: 12, horizontal: 8),
               decoration: pw.BoxDecoration(
                 color: PdfColors.blue50,
                 borderRadius: pw.BorderRadius.circular(4),
               ),
               child: pw.Row(
                 children: [
-                  pw.Expanded(flex: 2, child: pw.Text('Date', style: pw.TextStyle(fontWeight: pw.FontWeight.bold))),
-                  pw.Expanded(flex: 4, child: pw.Text('Description', style: pw.TextStyle(fontWeight: pw.FontWeight.bold))),
-                  pw.Expanded(flex: 2, child: pw.Text('Debit', style: pw.TextStyle(fontWeight: pw.FontWeight.bold), textAlign: pw.TextAlign.right)),
-                  pw.Expanded(flex: 2, child: pw.Text('Credit', style: pw.TextStyle(fontWeight: pw.FontWeight.bold), textAlign: pw.TextAlign.right)),
-                  pw.Expanded(flex: 2, child: pw.Text('Balance', style: pw.TextStyle(fontWeight: pw.FontWeight.bold), textAlign: pw.TextAlign.right)),
+                  pw.Expanded(
+                      flex: 2,
+                      child: pw.Text('Date',
+                          style: pw.TextStyle(fontWeight: pw.FontWeight.bold))),
+                  pw.Expanded(
+                      flex: 4,
+                      child: pw.Text('Description',
+                          style: pw.TextStyle(fontWeight: pw.FontWeight.bold))),
+                  pw.Expanded(
+                      flex: 2,
+                      child: pw.Text('Debit',
+                          style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                          textAlign: pw.TextAlign.right)),
+                  pw.Expanded(
+                      flex: 2,
+                      child: pw.Text('Credit',
+                          style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                          textAlign: pw.TextAlign.right)),
+                  pw.Expanded(
+                      flex: 2,
+                      child: pw.Text('Balance',
+                          style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                          textAlign: pw.TextAlign.right)),
                 ],
               ),
             ),
@@ -577,80 +724,95 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ),
         build: (context) => [
           // Transaction Rows
-          ...statementData.map((row) => pw.Container(
-            padding: const pw.EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-            decoration: pw.BoxDecoration(
-              border: pw.Border(
-                bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.5),
-              ),
-            ),
-            child: pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Expanded(flex: 2, child: pw.Text(row['date'], style: pw.TextStyle(fontSize: 11))),
-                pw.Expanded(
-                  flex: 4,
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      // Description in "Category - Note" format, with proper text wrapping
-                      pw.Text(
-                        row['description'],
-                        style: pw.TextStyle(
-                          fontSize: 11,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
-                        textAlign: pw.TextAlign.left,
-                        softWrap: true,
+          ...statementData
+              .map((row) => pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                        vertical: 8, horizontal: 8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border(
+                        bottom:
+                            pw.BorderSide(color: PdfColors.grey300, width: 0.5),
                       ),
-                      // Account in smaller font below
-                      pw.SizedBox(height: 2),
-                      pw.Text(
-                        row['account'],
-                        style: pw.TextStyle(
-                          fontSize: 9,
-                          color: PdfColors.grey600,
-                          fontWeight: pw.FontWeight.normal,
-                        ),
-                        softWrap: true,
-                      ),
-                    ],
-                  ),
-                ),
-                pw.Expanded(
-                  flex: 2,
-                  child: pw.Text(
-                    row['debit'] > 0 ? '${currency.code} ${_formatNumber(row['debit'])}' : '',
-                    style: pw.TextStyle(fontSize: 11, color: PdfColors.red),
-                    textAlign: pw.TextAlign.right,
-                    softWrap: true,
-                  ),
-                ),
-                pw.Expanded(
-                  flex: 2,
-                  child: pw.Text(
-                    row['credit'] > 0 ? '${currency.code} ${_formatNumber(row['credit'])}' : '',
-                    style: pw.TextStyle(fontSize: 11, color: PdfColors.green),
-                    textAlign: pw.TextAlign.right,
-                    softWrap: true,
-                  ),
-                ),
-                pw.Expanded(
-                  flex: 2,
-                  child: pw.Text(
-                    '${currency.code} ${_formatNumber(row['balance'])}',
-                    style: pw.TextStyle(
-                      fontSize: 11,
-                      fontWeight: pw.FontWeight.bold,
-                      color: row['balance'] >= 0 ? PdfColors.black : PdfColors.red,
                     ),
-                    textAlign: pw.TextAlign.right,
-                    softWrap: true,
-                  ),
-                ),
-              ],
-            ),
-          )).toList(),
+                    child: pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Expanded(
+                            flex: 2,
+                            child: pw.Text(row['date'],
+                                style: pw.TextStyle(fontSize: 11))),
+                        pw.Expanded(
+                          flex: 4,
+                          child: pw.Column(
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
+                            children: [
+                              // Description in "Category - Note" format, with proper text wrapping
+                              pw.Text(
+                                row['description'],
+                                style: pw.TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: pw.FontWeight.bold,
+                                ),
+                                textAlign: pw.TextAlign.left,
+                                softWrap: true,
+                              ),
+                              // Account in smaller font below
+                              pw.SizedBox(height: 2),
+                              pw.Text(
+                                row['account'],
+                                style: pw.TextStyle(
+                                  fontSize: 9,
+                                  color: PdfColors.grey600,
+                                  fontWeight: pw.FontWeight.normal,
+                                ),
+                                softWrap: true,
+                              ),
+                            ],
+                          ),
+                        ),
+                        pw.Expanded(
+                          flex: 2,
+                          child: pw.Text(
+                            row['debit'] > 0
+                                ? '${currency.code} ${_formatNumber(row['debit'])}'
+                                : '',
+                            style: pw.TextStyle(
+                                fontSize: 11, color: PdfColors.red),
+                            textAlign: pw.TextAlign.right,
+                            softWrap: true,
+                          ),
+                        ),
+                        pw.Expanded(
+                          flex: 2,
+                          child: pw.Text(
+                            row['credit'] > 0
+                                ? '${currency.code} ${_formatNumber(row['credit'])}'
+                                : '',
+                            style: pw.TextStyle(
+                                fontSize: 11, color: PdfColors.green),
+                            textAlign: pw.TextAlign.right,
+                            softWrap: true,
+                          ),
+                        ),
+                        pw.Expanded(
+                          flex: 2,
+                          child: pw.Text(
+                            '${currency.code} ${_formatNumber(row['balance'])}',
+                            style: pw.TextStyle(
+                              fontSize: 11,
+                              fontWeight: pw.FontWeight.bold,
+                              color: row['balance'] >= 0
+                                  ? PdfColors.black
+                                  : PdfColors.red,
+                            ),
+                            textAlign: pw.TextAlign.right,
+                            softWrap: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ))
+              .toList(),
 
           pw.SizedBox(height: 20),
 
@@ -666,38 +828,49 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Text('Total Transactions:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                    pw.Text('${statementData.length}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                    pw.Text('Total Transactions:',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                    pw.Text('${statementData.length}',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
                   ],
                 ),
                 pw.SizedBox(height: 8),
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Text('Opening Balance:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                    pw.Text('Opening Balance:',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
                     pw.Text('${currency.code} ${_formatNumber(openingBalance)}',
-                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.blue)),
+                        style: pw.TextStyle(
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.blue)),
                   ],
                 ),
                 pw.SizedBox(height: 8),
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Text('Closing Balance:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                    pw.Text('Closing Balance:',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
                     pw.Text('${currency.code} ${_formatNumber(closingBalance)}',
-                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.purple)),
+                        style: pw.TextStyle(
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.purple)),
                   ],
                 ),
                 pw.Divider(),
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Text('Net Change:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                    pw.Text('Net Change:',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
                     pw.Text(
                       '${currency.code} ${_formatNumber(closingBalance - openingBalance)}',
                       style: pw.TextStyle(
                         fontWeight: pw.FontWeight.bold,
-                        color: (closingBalance - openingBalance) >= 0 ? PdfColors.green : PdfColors.red,
+                        color: (closingBalance - openingBalance) >= 0
+                            ? PdfColors.green
+                            : PdfColors.red,
                       ),
                     ),
                   ],
@@ -705,7 +878,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 pw.SizedBox(height: 8),
                 pw.Text(
                   'Statement matches accounting principles. All transactions are properly recorded.',
-                  style: pw.TextStyle(fontSize: 10, color: PdfColors.green700, fontStyle: pw.FontStyle.italic),
+                  style: pw.TextStyle(
+                      fontSize: 10,
+                      color: PdfColors.green700,
+                      fontStyle: pw.FontStyle.italic),
                   textAlign: pw.TextAlign.center,
                 ),
               ],
@@ -718,7 +894,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return pdf.save();
   }
 
-  pw.Widget _buildSummaryItem(String label, double amount, Currency currency, PdfColor color) {
+  pw.Widget _buildSummaryItem(
+      String label, double amount, Currency currency, PdfColor color) {
     return pw.Column(
       children: [
         pw.Text(
@@ -818,7 +995,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             const SizedBox(width: 8),
                             _buildFilterChip('Income', 'income', themeProvider),
                             const SizedBox(width: 8),
-                            _buildFilterChip('Expenses', 'expense', themeProvider),
+                            _buildFilterChip(
+                                'Expenses', 'expense', themeProvider),
                             const SizedBox(width: 8),
                             // Date Range Picker - Always grey
                             Container(
@@ -844,18 +1022,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                               child: IconButton(
                                 icon: _isGeneratingPDF
                                     ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.textSecondary),
-                                  ),
-                                )
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                  AppColors.textSecondary),
+                                        ),
+                                      )
                                     : Icon(
-                                  Icons.picture_as_pdf,
-                                  color: AppColors.textSecondary, // Always grey
-                                ),
-                                onPressed: _filteredTransactions.isNotEmpty && !_isGeneratingPDF
+                                        Icons.picture_as_pdf,
+                                        color: AppColors
+                                            .textSecondary, // Always grey
+                                      ),
+                                onPressed: _filteredTransactions.isNotEmpty &&
+                                        !_isGeneratingPDF
                                     ? _generateAndShowPDF
                                     : null,
                               ),
@@ -868,7 +1050,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: themeProvider.primaryColor.withOpacity(0.1),
+                                  color: themeProvider.primaryColor
+                                      .withOpacity(0.1),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Row(
@@ -905,72 +1088,79 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             Expanded(
               child: filteredTransactions.isEmpty
                   ? _searchQuery.isNotEmpty
-                  ? EmptyState(
-                title: 'No Results Found',
-                message: 'No transactions match "$_searchQuery".',
-                icon: Icons.search_off,
-              )
-                  : EmptyState(
-                title: 'No Transactions',
-                message: 'Start by adding your first transaction.',
-                icon: Icons.receipt_long,
-                buttonText: 'Add Transaction',
-                onButtonPressed: () {
-                  Navigator.pushNamed(context, '/add-transaction');
-                },
-              )
+                      ? EmptyState(
+                          title: 'No Results Found',
+                          message: 'No transactions match "$_searchQuery".',
+                          icon: Icons.search_off,
+                        )
+                      : EmptyState(
+                          title: 'No Transactions',
+                          message: 'Start by adding your first transaction.',
+                          icon: Icons.receipt_long,
+                          buttonText: 'Add Transaction',
+                          onButtonPressed: () {
+                            Navigator.pushNamed(context, '/add-transaction');
+                          },
+                        )
                   : ListView.builder(
-                padding: const EdgeInsets.all(24),
-                itemCount: groupedTransactions.length,
-                itemBuilder: (context, index) {
-                  final dateKey = groupedTransactions.keys.elementAt(index);
-                  final dayTransactions = groupedTransactions[dateKey]!;
+                      padding: const EdgeInsets.all(24),
+                      itemCount: groupedTransactions.length,
+                      itemBuilder: (context, index) {
+                        final dateKey =
+                            groupedTransactions.keys.elementAt(index);
+                        final dayTransactions = groupedTransactions[dateKey]!;
 
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12, left: 4),
-                        child: Text(
-                          dateKey,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
-                              blurRadius: 10,
-                              offset: const Offset(0, 2),
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(bottom: 12, left: 4),
+                              child: Text(
+                                dateKey,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                             ),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.05),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                children: dayTransactions.map((transaction) {
+                                  return TransactionTile(
+                                    transaction: transaction,
+                                    currency: currency,
+                                    categoryIcon:
+                                        _getCategoryIcon(transaction.category),
+                                    categoryColor:
+                                        _getCategoryColor(transaction.category),
+                                    onTap: transaction.isAutoRecorded
+                                        ? () => _showAutoSource(transaction)
+                                        : null,
+                                    onLongPress: transaction.isAutoRecorded
+                                        ? () => _showAutoActions(transaction)
+                                        : null,
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
                           ],
-                        ),
-                        child: Column(
-                          children: dayTransactions.map((transaction) {
-                            return TransactionTile(
-                              transaction: transaction,
-                              currency: currency,
-                              categoryIcon: _getCategoryIcon(transaction.category),
-                              categoryColor: _getCategoryColor(transaction.category),
-                              onTap: () {
-                                // Navigate to edit transaction
-                              },
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                  );
-                },
-              ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -979,13 +1169,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             Navigator.pushNamed(context, '/add-transaction');
           },
           backgroundColor: themeProvider.primaryColor,
-          child: const Icon(Icons.add, size: 32, color: Colors.white,),
+          child: const Icon(
+            Icons.add,
+            size: 32,
+            color: Colors.white,
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildFilterChip(String label, String value, ThemeProvider themeProvider) {
+  Widget _buildFilterChip(
+      String label, String value, ThemeProvider themeProvider) {
     final isSelected = _selectedFilter == value;
     Color bgColor;
     Color textColor;
@@ -1053,7 +1248,8 @@ class PDFViewerScreen extends StatelessWidget {
   }) : super(key: key);
 
   // Helper method to generate unique filename (for download)
-  Future<String> _getUniqueFileName(String directoryPath, String baseFileName) async {
+  Future<String> _getUniqueFileName(
+      String directoryPath, String baseFileName) async {
     final directory = Directory(directoryPath);
     if (!await directory.exists()) {
       await directory.create(recursive: true);
@@ -1113,14 +1309,16 @@ class PDFViewerScreen extends StatelessWidget {
 
       // Build the media path: .../Android/media/com.example.bluewallet/Monivo Statements/
       final basePath = parts.take(androidIndex + 1).join('/');
-      final mediaPath = '$basePath/media/${parts[androidIndex + 2]}/Monivo Statements';
+      final mediaPath =
+          '$basePath/media/${parts[androidIndex + 2]}/Monivo Statements';
 
       final statementsDir = Directory(mediaPath);
       if (!await statementsDir.exists()) {
         await statementsDir.create(recursive: true);
       }
 
-      final uniqueFileName = await _getUniqueFileName(statementsDir.path, fileName);
+      final uniqueFileName =
+          await _getUniqueFileName(statementsDir.path, fileName);
       final file = File('${statementsDir.path}/$uniqueFileName');
       await file.writeAsBytes(pdfData);
 
@@ -1138,7 +1336,8 @@ class PDFViewerScreen extends StatelessWidget {
                     children: [
                       const Text(
                         'PDF saved to Monivo Statements folder!',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.bold),
                       ),
                       Text(
                         'Location: Android/media/com.example.bluewallet/Monivo Statements/',
@@ -1159,7 +1358,8 @@ class PDFViewerScreen extends StatelessWidget {
             ),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             margin: const EdgeInsets.all(16),
             duration: const Duration(seconds: 5),
           ),
@@ -1203,7 +1403,8 @@ class PDFViewerScreen extends StatelessWidget {
         await statementsDir.create(recursive: true);
       }
 
-      final uniqueFileName = await _getUniqueFileName(statementsDir.path, fileName);
+      final uniqueFileName =
+          await _getUniqueFileName(statementsDir.path, fileName);
       final file = File('${statementsDir.path}/$uniqueFileName');
       await file.writeAsBytes(pdfData);
 
@@ -1221,7 +1422,8 @@ class PDFViewerScreen extends StatelessWidget {
                     children: [
                       const Text(
                         'PDF saved successfully!',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.bold),
                       ),
                       Text(
                         'Location: Android/data/com.example.bluewallet/files/Monivo Statements/',
@@ -1242,7 +1444,8 @@ class PDFViewerScreen extends StatelessWidget {
             ),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             margin: const EdgeInsets.all(16),
             duration: const Duration(seconds: 5),
           ),
@@ -1269,8 +1472,7 @@ class PDFViewerScreen extends StatelessWidget {
           title: const Text('Storage Permission Required'),
           content: const Text(
               'To save PDF statements to your device, Monivo needs storage permission. '
-                  'This permission is only used to save files to the app\'s designated folder.'
-          ),
+              'This permission is only used to save files to the app\'s designated folder.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -1312,7 +1514,8 @@ class PDFViewerScreen extends StatelessWidget {
                     children: [
                       const Text(
                         'PDF saved to app storage',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.bold),
                       ),
                       Text(
                         'File: $uniqueFileName',
@@ -1322,7 +1525,8 @@ class PDFViewerScreen extends StatelessWidget {
                       ),
                       const Text(
                         'Note: File is private to the app',
-                        style: TextStyle(fontSize: 9, fontStyle: FontStyle.italic),
+                        style:
+                            TextStyle(fontSize: 9, fontStyle: FontStyle.italic),
                       ),
                     ],
                   ),
@@ -1331,7 +1535,8 @@ class PDFViewerScreen extends StatelessWidget {
             ),
             backgroundColor: AppColors.warning,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             margin: const EdgeInsets.all(16),
           ),
         );
@@ -1365,7 +1570,8 @@ class PDFViewerScreen extends StatelessWidget {
               startDate != null && endDate != null
                   ? '${DateFormat('dd MMM yyyy').format(startDate!)} - ${DateFormat('dd MMM yyyy').format(endDate!)}'
                   : 'All Transactions',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+              style:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
             ),
           ],
         ),
@@ -1399,7 +1605,8 @@ class PDFViewerScreen extends StatelessWidget {
                   try {
                     await _savePDFScopedStorage(context);
                   } catch (e) {
-                    debugPrint('Scoped storage failed, trying with permission: $e');
+                    debugPrint(
+                        'Scoped storage failed, trying with permission: $e');
                     await _savePDFWithPermission(context);
                   }
                 } else {

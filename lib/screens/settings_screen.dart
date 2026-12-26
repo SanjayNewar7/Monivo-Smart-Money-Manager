@@ -23,6 +23,7 @@ import '../models/transaction.dart';
 import '../models/user_model.dart';
 import '../providers/theme_provider.dart';
 import '../screens/manage_categories_screen.dart';
+import 'transaction_import_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({Key? key}) : super(key: key);
@@ -2063,7 +2064,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           constraints: const BoxConstraints(maxWidth: 360),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(20), // Reduced from 28 to 20
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withOpacity(0.1),
@@ -2075,8 +2076,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Header with reduced corner radius
               Container(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(20), // Reduced from 24 to 20
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
@@ -2085,25 +2087,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                   borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(28),
-                    topRight: Radius.circular(28),
+                    topLeft: Radius.circular(20), // Reduced from 28 to 20
+                    topRight: Radius.circular(20), // Reduced from 28 to 20
                   ),
                 ),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(10), // Reduced from 12 to 10
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(12), // Reduced from 16 to 12
                       ),
                       child: const Icon(
-                        Icons.auto_awesome,
+                        Icons.chat,
                         color: Colors.white,
-                        size: 28,
+                        size: 24, // Reduced from 28 to 24
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 12), // Reduced from 16 to 12
                     const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2111,16 +2113,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Text(
                             'Enable AI Assistant',
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 18, // Reduced from 20 to 18
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
                             ),
                           ),
-                          SizedBox(height: 4),
+                          SizedBox(height: 2), // Reduced from 4 to 2
                           Text(
                             'Personalized financial insights',
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12, // Reduced from 13 to 12
                               color: Colors.white70,
                             ),
                           ),
@@ -2130,15 +2132,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
+              // Content with reduced spacing
               Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(20), // Reduced from 24 to 20
                 child: Column(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(14), // Reduced from 16 to 14
                       decoration: BoxDecoration(
                         color: themeProvider.primaryColor.withOpacity(0.05),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(12), // Reduced from 16 to 12
                         border: Border.all(
                           color: themeProvider.primaryColor.withOpacity(0.2),
                         ),
@@ -2149,15 +2152,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             children: [
                               Icon(
                                 Icons.info_outline,
-                                size: 20,
+                                size: 18, // Reduced from 20 to 18
                                 color: themeProvider.primaryColor,
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 10), // Reduced from 12 to 10
                               const Expanded(
                                 child: Text(
-                                  'Monivo AI uses Google Gemini to provide:',
+                                  'Get intelligent insights about:',
                                   style: TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 14, // Reduced from 15 to 14
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textPrimary,
                                   ),
@@ -2165,40 +2168,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12), // Reduced from 16 to 12
                           _buildPermissionItem(
-                            icon: Icons.insights,
+                            icon: Icons.trending_up_outlined,
                             text: 'Personalized spending insights',
                             color: themeProvider.primaryColor,
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 8), // Reduced from 12 to 8
                           _buildPermissionItem(
                             icon: Icons.savings,
                             text: 'Smart savings recommendations',
                             color: themeProvider.primaryColor,
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 8), // Reduced from 12 to 8
                           _buildPermissionItem(
-                            icon: Icons.auto_awesome,
+                            icon: Icons.chat_outlined,
                             text: 'Budget optimization tips',
                             color: themeProvider.primaryColor,
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12), // Reduced from 16 to 12
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(10), // Reduced from 12 to 10
                             decoration: BoxDecoration(
                               color: Colors.amber.shade50,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(10), // Reduced from 12 to 10
                               border: Border.all(color: Colors.amber.shade200),
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.shield_outlined, size: 18, color: Colors.amber.shade700),
-                                const SizedBox(width: 8),
+                                Icon(Icons.shield_outlined, size: 16, color: Colors.amber.shade700), // Reduced from 18 to 16
+                                const SizedBox(width: 6), // Reduced from 8 to 6
                                 const Expanded(
                                   child: Text(
                                     'Your data stays private & is never stored permanently',
-                                    style: TextStyle(fontSize: 11, color: Colors.amber),
+                                    style: TextStyle(fontSize: 11, color: Colors.amber), // Reduced from 11 to 11 (kept same)
                                   ),
                                 ),
                               ],
@@ -2207,7 +2210,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20), // Reduced from 24 to 20
                     Row(
                       children: [
                         Expanded(
@@ -2216,21 +2219,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.textSecondary,
                               side: BorderSide(color: Colors.grey[300]!),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(vertical: 12), // Reduced from 14 to 12
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(12), // Reduced from 14 to 12
                               ),
                             ),
                             child: const Text(
                               'Not Now',
                               style: TextStyle(
-                                fontSize: 15,
+                                fontSize: 14, // Reduced from 15 to 14
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10), // Reduced from 12 to 10
                         Expanded(
                           child: ElevatedButton(
                             onPressed: () async {
@@ -2244,7 +2247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   content: Row(
                                     children: [
                                       Container(
-                                        padding: const EdgeInsets.all(6),
+                                        padding: const EdgeInsets.all(5), // Reduced from 6 to 5
                                         decoration: const BoxDecoration(
                                           color: Colors.white,
                                           shape: BoxShape.circle,
@@ -2252,15 +2255,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         child: Icon(
                                           Icons.check,
                                           color: themeProvider.primaryColor,
-                                          size: 14,
+                                          size: 12, // Reduced from 14 to 12
                                         ),
                                       ),
-                                      const SizedBox(width: 10),
+                                      const SizedBox(width: 8), // Reduced from 10 to 8
                                       const Expanded(
                                         child: Text(
                                           'AI Assistant enabled!',
                                           style: TextStyle(
-                                            fontSize: 13,
+                                            fontSize: 12, // Reduced from 13 to 12
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -2270,7 +2273,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   backgroundColor: themeProvider.primaryColor,
                                   behavior: SnackBarBehavior.floating,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: BorderRadius.circular(8), // Reduced from 10 to 8
                                   ),
                                   margin: const EdgeInsets.all(16),
                                   duration: const Duration(seconds: 2),
@@ -2280,16 +2283,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: themeProvider.primaryColor,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(vertical: 12), // Reduced from 14 to 12
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(12), // Reduced from 14 to 12
                               ),
                               elevation: 2,
                             ),
                             child: const Text(
                               'Enable',
                               style: TextStyle(
-                                fontSize: 15,
+                                fontSize: 14, // Reduced from 15 to 14
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -2297,7 +2300,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8), // Reduced from 12 to 8
                     TextButton(
                       onPressed: () {
                         Navigator.pop(context);
@@ -2305,7 +2308,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Text(
                         'Learn more about AI features',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11, // Reduced from 12 to 11
                           color: themeProvider.primaryColor,
                         ),
                       ),
@@ -3740,7 +3743,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       // Linked Accounts Section
                       _buildSection(
                         title: 'Linked Accounts',
-                        icon: Icons.credit_card,
+                        icon: Icons.account_balance,
                         themeProvider: themeProvider,
                         children: [
                           ..._accounts
@@ -3771,7 +3774,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Icon(
-                                      Icons.credit_card,
+                                      Icons.account_balance_wallet,
                                       size: 24,
                                       color: themeProvider.primaryColor,
                                     ),
@@ -3933,8 +3936,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 );
                               }
                             },
-                            showDivider: false,
+                            showDivider: true,
                             themeProvider: themeProvider,
+                          ),
+                          _buildMenuItem(
+                            'Automatic transactions',
+                            Icons.account_balance_wallet_outlined,
+                            themeProvider.primaryColor,
+                            showDivider: false,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const TransactionImportScreen(),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -4145,7 +4160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: 24),
                       Center(
                         child: Text(
-                          'Monivo NP v1.0.8',
+                          'Monivo NP v1.0.10',
                           style: TextStyle(
                             fontSize: 12,
                             color: themeProvider.primaryColor.withOpacity(0.5),

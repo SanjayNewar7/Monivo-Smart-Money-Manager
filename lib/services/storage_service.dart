@@ -1,11 +1,34 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/transaction.dart';
 import '../models/budget.dart';
 import '../models/user_model.dart';
 import 'auth_service.dart';
 
+List<Transaction> _decodeTransactions(String raw) {
+  return (jsonDecode(raw) as List)
+      .map((item) => Transaction.fromJson(item as Map<String, dynamic>))
+      .toList();
+}
+
 class StorageService {
+  /// Capture one user's raw records before decoding in a worker isolate.
+  static Future<Map<String, String?>> getDashboardRecords(
+      [String? user]) async {
+    final userId = user ?? await _getUserId();
+    final prefs = await SharedPreferences.getInstance();
+    return {
+      'user': prefs.getString('$_userKey$userId'),
+      'transactions': prefs.getString('$_transactionsKey$userId'),
+      'accounts': prefs.getString('$_accountsKey$userId'),
+      'budgets': prefs.getString('$_budgetsKey$userId'),
+      'goals': prefs.getString('$_goalsKey$userId'),
+      'categories': prefs.getString('$_categoriesKey$userId') ??
+          jsonEncode(_getDefaultCategories().map((c) => c.toJson()).toList()),
+    };
+  }
+
   static const String _userKey = 'user_profile_'; // Will append user ID
   static const String _transactionsKey = 'transactions_';
   static const String _budgetsKey = 'budgets_';
@@ -59,7 +82,8 @@ class StorageService {
     final userId = await _getUserId();
     final prefs = await SharedPreferences.getInstance();
     final transactionsJson = transactions.map((t) => t.toJson()).toList();
-    await prefs.setString('$_transactionsKey$userId', jsonEncode(transactionsJson));
+    await prefs.setString(
+        '$_transactionsKey$userId', jsonEncode(transactionsJson));
   }
 
   // Get transactions for current user
@@ -68,8 +92,11 @@ class StorageService {
     final prefs = await SharedPreferences.getInstance();
     final transactionsJson = prefs.getString('$_transactionsKey$userId');
     if (transactionsJson != null) {
-      final List<dynamic> decoded = jsonDecode(transactionsJson);
-      return decoded.map((item) => Transaction.fromJson(item)).toList();
+      // Avoid blocking animations when background services read large histories.
+      if (transactionsJson.length > 64 * 1024) {
+        return compute(_decodeTransactions, transactionsJson);
+      }
+      return _decodeTransactions(transactionsJson);
     }
     return [];
   }
@@ -77,10 +104,12 @@ class StorageService {
   // FIXED: Add transaction with account balance update
   static Future<void> addTransaction(Transaction transaction) async {
     final transactions = await getTransactions();
+    if (transactions.any((existing) => existing.id == transaction.id)) return;
     final accounts = await getAccounts();
 
     // Find the account involved in this transaction
-    final accountIndex = accounts.indexWhere((a) => a.name == transaction.account);
+    final accountIndex =
+        accounts.indexWhere((a) => a.name == transaction.account);
 
     if (accountIndex != -1) {
       // Update the account balance based on transaction type
@@ -113,13 +142,47 @@ class StorageService {
     await saveTransactions(transactions);
   }
 
+  /// Replay queued automatic alerts with one history decode and one ledger write.
+  static Future<void> addTransactions(List<Transaction> incoming) async {
+    if (incoming.isEmpty) return;
+    final transactions = await getTransactions();
+    final existingIds = transactions.map((item) => item.id).toSet();
+    final accounts = await getAccounts();
+    var changed = false;
+    for (final transaction in incoming) {
+      if (!existingIds.add(transaction.id)) continue;
+      transactions.add(transaction);
+      changed = true;
+      final index =
+          accounts.indexWhere((item) => item.name == transaction.account);
+      if (index < 0) continue;
+      final account = accounts[index];
+      final delta = transaction.type == TransactionType.income
+          ? transaction.amount
+          : -transaction.amount;
+      accounts[index] = Account(
+        id: account.id,
+        name: account.name,
+        balance: account.balance + delta,
+        bank: account.bank,
+        accountNumber: account.accountNumber,
+        icon: account.icon,
+      );
+    }
+    if (!changed) return;
+    await saveTransactions(transactions);
+    await saveAccounts(accounts);
+  }
+
   // NEW: Update transaction with account balance adjustment
-  static Future<void> updateTransaction(Transaction oldTransaction, Transaction newTransaction) async {
+  static Future<void> updateTransaction(
+      Transaction oldTransaction, Transaction newTransaction) async {
     final transactions = await getTransactions();
     final accounts = await getAccounts();
 
     // Revert the old transaction's effect
-    final oldAccountIndex = accounts.indexWhere((a) => a.name == oldTransaction.account);
+    final oldAccountIndex =
+        accounts.indexWhere((a) => a.name == oldTransaction.account);
     if (oldAccountIndex != -1) {
       if (oldTransaction.type == TransactionType.income) {
         accounts[oldAccountIndex] = Account(
@@ -143,7 +206,8 @@ class StorageService {
     }
 
     // Apply the new transaction's effect
-    final newAccountIndex = accounts.indexWhere((a) => a.name == newTransaction.account);
+    final newAccountIndex =
+        accounts.indexWhere((a) => a.name == newTransaction.account);
     if (newAccountIndex != -1) {
       if (newTransaction.type == TransactionType.income) {
         accounts[newAccountIndex] = Account(
@@ -183,7 +247,8 @@ class StorageService {
     final accounts = await getAccounts();
 
     // Revert the transaction's effect on account balance
-    final accountIndex = accounts.indexWhere((a) => a.name == transaction.account);
+    final accountIndex =
+        accounts.indexWhere((a) => a.name == transaction.account);
     if (accountIndex != -1) {
       if (transaction.type == TransactionType.income) {
         accounts[accountIndex] = Account(
@@ -275,7 +340,8 @@ class StorageService {
   }
 
   // NEW: Update single account balance
-  static Future<void> updateAccountBalance(String accountName, double newBalance) async {
+  static Future<void> updateAccountBalance(
+      String accountName, double newBalance) async {
     final accounts = await getAccounts();
     final index = accounts.indexWhere((a) => a.name == accountName);
 
@@ -323,32 +389,176 @@ class StorageService {
   static List<Category> _getDefaultCategories() {
     return [
       // Expense Categories
-      Category(id: '1', name: 'Food & Dining', icon: '🍕', color: '#FF6B6B', type: TransactionType.expense, isDefault: true),
-      Category(id: '2', name: 'Transportation', icon: '🚗', color: '#4ECDC4', type: TransactionType.expense, isDefault: true),
-      Category(id: '3', name: 'Bills & Utilities', icon: '💡', color: '#45B7D1', type: TransactionType.expense, isDefault: true),
-      Category(id: '4', name: 'Shopping', icon: '🛍️', color: '#FFA07A', type: TransactionType.expense, isDefault: true),
-      Category(id: '5', name: 'Entertainment', icon: '🎬', color: '#DDA15E', type: TransactionType.expense, isDefault: true),
-      Category(id: '6', name: 'Healthcare', icon: '🏥', color: '#BC6C25', type: TransactionType.expense, isDefault: true),
-      Category(id: '7', name: 'Education', icon: '📚', color: '#606C38', type: TransactionType.expense, isDefault: true),
-      Category(id: '8', name: 'Travel', icon: '✈️', color: '#9C89B8', type: TransactionType.expense, isDefault: true),
-      Category(id: '9', name: 'Groceries', icon: '🛒', color: '#F2C14E', type: TransactionType.expense, isDefault: true),
-      Category(id: '10', name: 'Insurance', icon: '🛡️', color: '#E5989B', type: TransactionType.expense, isDefault: true),
-      Category(id: '11', name: 'Subscriptions', icon: '📱', color: '#B5838D', type: TransactionType.expense, isDefault: true),
-      Category(id: '12', name: 'Personal Care', icon: '💇', color: '#6D6875', type: TransactionType.expense, isDefault: true),
-      Category(id: '13', name: 'Gifts & Donations', icon: '🎁', color: '#E5989B', type: TransactionType.expense, isDefault: true),
-      Category(id: '14', name: 'Home Maintenance', icon: '🔧', color: '#B23B3B', type: TransactionType.expense, isDefault: true),
-      Category(id: '15', name: 'Other', icon: '📦', color: '#6C757D', type: TransactionType.expense, isDefault: true),
+      Category(
+          id: '1',
+          name: 'Food & Dining',
+          icon: '🍕',
+          color: '#FF6B6B',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '2',
+          name: 'Transportation',
+          icon: '🚗',
+          color: '#4ECDC4',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '3',
+          name: 'Bills & Utilities',
+          icon: '💡',
+          color: '#45B7D1',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '4',
+          name: 'Shopping',
+          icon: '🛍️',
+          color: '#FFA07A',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '5',
+          name: 'Entertainment',
+          icon: '🎬',
+          color: '#DDA15E',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '6',
+          name: 'Healthcare',
+          icon: '🏥',
+          color: '#BC6C25',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '7',
+          name: 'Education',
+          icon: '📚',
+          color: '#606C38',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '8',
+          name: 'Travel',
+          icon: '✈️',
+          color: '#9C89B8',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '9',
+          name: 'Groceries',
+          icon: '🛒',
+          color: '#F2C14E',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '10',
+          name: 'Insurance',
+          icon: '🛡️',
+          color: '#E5989B',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '11',
+          name: 'Subscriptions',
+          icon: '📱',
+          color: '#B5838D',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '12',
+          name: 'Personal Care',
+          icon: '💇',
+          color: '#6D6875',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '13',
+          name: 'Gifts & Donations',
+          icon: '🎁',
+          color: '#E5989B',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '14',
+          name: 'Home Maintenance',
+          icon: '🔧',
+          color: '#B23B3B',
+          type: TransactionType.expense,
+          isDefault: true),
+      Category(
+          id: '15',
+          name: 'Other',
+          icon: '📦',
+          color: '#6C757D',
+          type: TransactionType.expense,
+          isDefault: true),
 
       // Income Categories
-      Category(id: '16', name: 'Salary', icon: '💰', color: '#52B788', type: TransactionType.income, isDefault: true),
-      Category(id: '17', name: 'Freelance', icon: '💼', color: '#74C69D', type: TransactionType.income, isDefault: true),
-      Category(id: '18', name: 'Investment', icon: '📈', color: '#95D5B2', type: TransactionType.income, isDefault: true),
-      Category(id: '19', name: 'Business', icon: '🏢', color: '#40916C', type: TransactionType.income, isDefault: true),
-      Category(id: '20', name: 'Rental Income', icon: '🏠', color: '#2D6A4F', type: TransactionType.income, isDefault: true),
-      Category(id: '21', name: 'Gift', icon: '🎁', color: '#B7E4C7', type: TransactionType.income, isDefault: true),
-      Category(id: '22', name: 'Bonus', icon: '✨', color: '#A7C957', type: TransactionType.income, isDefault: true),
-      Category(id: '23', name: 'Refund', icon: '↩️', color: '#6B9080', type: TransactionType.income, isDefault: true),
-      Category(id: '24', name: 'Other Income', icon: '💵', color: '#52B788', type: TransactionType.income, isDefault: true),
+      Category(
+          id: '16',
+          name: 'Salary',
+          icon: '💰',
+          color: '#52B788',
+          type: TransactionType.income,
+          isDefault: true),
+      Category(
+          id: '17',
+          name: 'Freelance',
+          icon: '💼',
+          color: '#74C69D',
+          type: TransactionType.income,
+          isDefault: true),
+      Category(
+          id: '18',
+          name: 'Investment',
+          icon: '📈',
+          color: '#95D5B2',
+          type: TransactionType.income,
+          isDefault: true),
+      Category(
+          id: '19',
+          name: 'Business',
+          icon: '🏢',
+          color: '#40916C',
+          type: TransactionType.income,
+          isDefault: true),
+      Category(
+          id: '20',
+          name: 'Rental Income',
+          icon: '🏠',
+          color: '#2D6A4F',
+          type: TransactionType.income,
+          isDefault: true),
+      Category(
+          id: '21',
+          name: 'Gift',
+          icon: '🎁',
+          color: '#B7E4C7',
+          type: TransactionType.income,
+          isDefault: true),
+      Category(
+          id: '22',
+          name: 'Bonus',
+          icon: '✨',
+          color: '#A7C957',
+          type: TransactionType.income,
+          isDefault: true),
+      Category(
+          id: '23',
+          name: 'Refund',
+          icon: '↩️',
+          color: '#6B9080',
+          type: TransactionType.income,
+          isDefault: true),
+      Category(
+          id: '24',
+          name: 'Other Income',
+          icon: '💵',
+          color: '#52B788',
+          type: TransactionType.income,
+          isDefault: true),
     ];
   }
 

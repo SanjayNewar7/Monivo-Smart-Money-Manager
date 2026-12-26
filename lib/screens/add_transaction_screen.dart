@@ -11,7 +11,8 @@ import '../widgets/main_layout.dart';
 import '../providers/theme_provider.dart';
 
 class AddTransactionScreen extends StatefulWidget {
-  const AddTransactionScreen({Key? key}) : super(key: key);
+  final Transaction? transaction;
+  const AddTransactionScreen({Key? key, this.transaction}) : super(key: key);
 
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
@@ -31,6 +32,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   @override
   void initState() {
     super.initState();
+    final editing = widget.transaction;
+    if (editing != null) {
+      _amountController.text = editing.amount.toString();
+      _noteController.text = editing.note;
+      _type = editing.type;
+      _selectedCategory = editing.category;
+      _selectedAccount = editing.account;
+      _selectedDate = editing.date;
+    }
     _loadData();
   }
 
@@ -43,7 +53,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _user = user;
       _accounts = accounts;
       _categories = categories;
-      if (accounts.isNotEmpty) {
+      if (accounts.isNotEmpty && _selectedAccount.isEmpty) {
         _selectedAccount = accounts[0].name;
       }
     });
@@ -57,7 +67,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   Future<void> _saveTransaction() async {
-    if (_amountController.text.isEmpty || _selectedCategory.isEmpty || _selectedAccount.isEmpty) {
+    if (_amountController.text.isEmpty ||
+        _selectedCategory.isEmpty ||
+        _selectedAccount.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please fill all required fields'),
@@ -79,26 +91,30 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
 
     final transaction = Transaction(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: widget.transaction?.id ??
+          DateTime.now().millisecondsSinceEpoch.toString(),
       amount: amount,
       type: _type,
       category: _selectedCategory,
       note: _noteController.text,
       date: _selectedDate,
       account: _selectedAccount,
+      sourcePackage: widget.transaction?.sourcePackage,
     );
 
-    // This now automatically updates account balances
-    await StorageService.addTransaction(transaction);
+    if (widget.transaction != null) {
+      await StorageService.updateTransaction(widget.transaction!, transaction);
+    } else {
+      await StorageService.addTransaction(transaction);
+    }
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Transaction added successfully!'),
+          content: Text('Transaction saved successfully!'),
           backgroundColor: AppColors.success,
         ),
       );
-      // Return true to indicate success and trigger refresh on previous screen
       Navigator.pop(context, true);
     }
   }
@@ -167,34 +183,27 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       ),
                       onPressed: () => Navigator.pop(context),
                     ),
-                    const Text(
-                      'Add Transaction',
+                    Text(
+                      widget.transaction == null
+                          ? 'Add Transaction'
+                          : 'Edit Transaction',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    IconButton(
-                      icon: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: themeProvider.primaryColor,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.check, color: Colors.white),
-                      ),
-                      onPressed: _saveTransaction,
-                    ),
+                    const SizedBox(width: 48),
                   ],
                 ),
               ),
             ),
           ),
-          // Content
+          // Scrollable Content
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(
+                  24, 24, 24, 16), // Added small bottom padding
+              physics: const BouncingScrollPhysics(),
               child: Column(
                 children: [
                   // Amount Input
@@ -222,7 +231,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             color: AppColors.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
@@ -239,7 +248,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               child: TextField(
                                 controller: _amountController,
                                 keyboardType: TextInputType.number,
-                                autofocus: true,
+                                autofocus: false,
                                 style: const TextStyle(
                                   fontSize: 36,
                                   fontWeight: FontWeight.bold,
@@ -345,7 +354,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                   // Category Selection
                   Container(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(24),
@@ -368,7 +377,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             color: AppColors.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 10),
                         CategoryGrid(
                           categories: _filteredCategories,
                           selectedCategory: _selectedCategory,
@@ -384,9 +393,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Date Selection
+                  // Combined Date & Note Box
                   Container(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(24),
@@ -401,6 +410,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Date Section
                         const Text(
                           'Date',
                           style: TextStyle(
@@ -409,7 +419,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             color: AppColors.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         InkWell(
                           onTap: _selectDate,
                           child: Container(
@@ -433,7 +443,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 ),
                                 const SizedBox(width: 12),
                                 Text(
-                                  DateFormat('MMMM d, yyyy').format(_selectedDate),
+                                  DateFormat('MMMM d, yyyy')
+                                      .format(_selectedDate),
                                   style: const TextStyle(
                                     fontSize: 16,
                                     color: AppColors.textPrimary,
@@ -443,28 +454,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+                        const SizedBox(height: 16),
 
-                  // Note Input
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                        // Note Section
                         const Text(
                           'Note (Optional)',
                           style: TextStyle(
@@ -473,7 +465,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             color: AppColors.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         TextField(
                           controller: _noteController,
                           maxLines: 3,
@@ -501,7 +493,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                   // Account Selection
                   Container(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(24),
@@ -524,7 +516,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             color: AppColors.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         ..._accounts.map((account) {
                           final isSelected = _selectedAccount == account.name;
                           return GestureDetector(
@@ -544,14 +536,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 border: isSelected
                                     ? null
                                     : Border.all(
-                                  color: Colors.grey[300]!,
-                                ),
+                                        color: Colors.grey[300]!,
+                                      ),
                               ),
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         account.name,
@@ -600,32 +594,41 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
-
-                  // Save Button with theme color
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _saveTransaction,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: themeProvider.primaryColor,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 4,
+                  // Small spacer at the bottom for breathing room
+                  const SizedBox(height: 8),
+                ],
+              ),
+            ),
+          ),
+          // Fixed Save Button with Sharp Edges Background Box
+          Container(
+            color: Colors.white,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _saveTransaction,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: themeProvider.primaryColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Text(
-                        'Save Transaction',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      elevation: 0,
+                    ),
+                    child: const Text(
+                      'Save Transaction',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),

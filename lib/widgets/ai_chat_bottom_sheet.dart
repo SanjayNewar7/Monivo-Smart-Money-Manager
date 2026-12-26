@@ -8,7 +8,7 @@ import '../models/budget.dart';
 import '../providers/theme_provider.dart';
 
 class AIChatBottomSheet extends StatefulWidget {
-  const AIChatBottomSheet({Key? key}) : super(key: key);
+  const AIChatBottomSheet({super.key});
 
   @override
   State<AIChatBottomSheet> createState() => _AIChatBottomSheetState();
@@ -106,7 +106,7 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
+                    color: Colors.black.withValues(alpha: 0.1),
                     blurRadius: 20,
                     offset: const Offset(0, 5),
                   ),
@@ -134,7 +134,7 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
+                            color: Colors.white.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -180,12 +180,14 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
                           ),
                           child: const Row(
                             children: [
-                              Icon(Icons.info_outline, size: 20, color: Colors.amber),
+                              Icon(Icons.info_outline,
+                                  size: 20, color: Colors.amber),
                               SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   'AI provides educational information only, not professional financial advice.',
-                                  style: TextStyle(fontSize: 12, color: Colors.amber),
+                                  style: TextStyle(
+                                      fontSize: 12, color: Colors.amber),
                                 ),
                               ),
                             ],
@@ -200,7 +202,8 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: Colors.grey,
                                   side: const BorderSide(color: Colors.grey),
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 12),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -215,7 +218,8 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: themeProvider.primaryColor,
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 12),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -265,13 +269,17 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
 
     // Income & Expenses
     final monthlyIncome = transactions
-        .where((t) => t.type == TransactionType.income &&
-        t.date.month == currentMonth && t.date.year == currentYear)
+        .where((t) =>
+            t.type == TransactionType.income &&
+            t.date.month == currentMonth &&
+            t.date.year == currentYear)
         .fold(0.0, (sum, t) => sum + t.amount);
 
     final monthlyExpenses = transactions
-        .where((t) => t.type == TransactionType.expense &&
-        t.date.month == currentMonth && t.date.year == currentYear)
+        .where((t) =>
+            t.type == TransactionType.expense &&
+            t.date.month == currentMonth &&
+            t.date.year == currentYear)
         .fold(0.0, (sum, t) => sum + t.amount);
 
     final monthlySavings = monthlyIncome - monthlyExpenses;
@@ -284,12 +292,16 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
 
     // Spending Analysis
     final expenseTransactions = transactions
-        .where((t) => t.type == TransactionType.expense)
+        .where((t) =>
+            t.type == TransactionType.expense &&
+            t.date.month == currentMonth &&
+            t.date.year == currentYear)
         .toList();
 
     final categoryTotals = <String, double>{};
     for (var t in expenseTransactions) {
-      categoryTotals[t.category] = (categoryTotals[t.category] ?? 0.0) + t.amount;
+      categoryTotals[t.category] =
+          (categoryTotals[t.category] ?? 0.0) + t.amount;
     }
 
     String topCategory = 'None';
@@ -297,7 +309,8 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
     double topCategoryPercentage = 0.0;
 
     if (categoryTotals.isNotEmpty) {
-      final top = categoryTotals.entries.reduce((a, b) => a.value > b.value ? a : b);
+      final top =
+          categoryTotals.entries.reduce((a, b) => a.value > b.value ? a : b);
       topCategory = top.key;
       topCategoryAmount = top.value;
       topCategoryPercentage = monthlyExpenses > 0
@@ -306,7 +319,8 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
     }
 
     final daysPassed = now.day;
-    final dailyAverageSpend = daysPassed > 0 ? monthlyExpenses / daysPassed : 0.0;
+    final dailyAverageSpend =
+        daysPassed > 0 ? monthlyExpenses / daysPassed : 0.0;
 
     // Budget Status
     int budgetsOnTrack = 0;
@@ -328,10 +342,11 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
       final highestRiskBudget = budgets
           .where((b) => b.progress > 80)
           .toList()
-          .fold<Budget?>(null, (max, b) =>
-      max == null || b.progress > max.progress ? b : max);
+          .fold<Budget?>(null,
+              (max, b) => max == null || b.progress > max.progress ? b : max);
       if (highestRiskBudget != null) {
-        topBudgetInfo = '${highestRiskBudget.category} at ${highestRiskBudget.progress.toStringAsFixed(0)}%';
+        topBudgetInfo =
+            '${highestRiskBudget.category} at ${highestRiskBudget.progress.toStringAsFixed(0)}%';
       }
     }
 
@@ -355,7 +370,10 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
         ? (totalGoalCurrent / totalGoalTarget * 100).clamp(0.0, 100.0)
         : 0.0;
 
-    final goalNames = goals.take(3).map((g) => '${g.name} (${g.progress.toStringAsFixed(0)}%)').join(', ');
+    final goalNames = goals
+        .take(3)
+        .map((g) => '${g.name} (${g.progress.toStringAsFixed(0)}%)')
+        .join(', ');
 
     // Accounts
     final totalBalance = accounts.fold(0.0, (sum, acc) => sum + acc.balance);
@@ -368,13 +386,15 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
 
     // Transactions
     final currentMonthTransactionCount = transactions
-        .where((t) => t.date.month == currentMonth && t.date.year == currentYear)
+        .where(
+            (t) => t.date.month == currentMonth && t.date.year == currentYear)
         .length;
 
     // Most active spending day (last 30 days)
     final last30Days = DateTime.now().subtract(const Duration(days: 30));
     final recentTransactionsList = transactions
-        .where((t) => t.date.isAfter(last30Days) && t.type == TransactionType.expense)
+        .where((t) =>
+            t.date.isAfter(last30Days) && t.type == TransactionType.expense)
         .toList();
 
     final spendingByDay = <int, double>{};
@@ -385,8 +405,17 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
 
     String? mostActiveSpendingDay;
     if (spendingByDay.isNotEmpty) {
-      final maxDay = spendingByDay.entries.reduce((a, b) => a.value > b.value ? a : b).key;
-      const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      final maxDay =
+          spendingByDay.entries.reduce((a, b) => a.value > b.value ? a : b).key;
+      const weekdays = [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday'
+      ];
       mostActiveSpendingDay = weekdays[maxDay - 1];
     }
 
@@ -405,7 +434,7 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
     if (mounted) {
       setState(() {
         _context = FinancialContext(
-          userName: user?.name?.split(' ').first ?? 'User',
+          userName: user?.name.split(' ').first ?? 'User',
           currency: currencySymbol,
           occupation: user?.occupation,
           location: user?.location,
@@ -447,7 +476,7 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
   }
 
   Future<void> _sendMessage(String message) async {
-    if (message.trim().isEmpty || _isLoading || _context == null) return;
+    if (message.trim().isEmpty || _isLoading) return;
 
     setState(() {
       _messages.add({'role': 'user', 'content': message});
@@ -456,7 +485,16 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
     });
     _scrollToBottom();
 
-    final response = await _gemini.getFinancialAdvice(message, _context!);
+    String response;
+    try {
+      // The sheet may have been open while transactions or budgets changed.
+      await _loadContext();
+      response = _context == null
+          ? 'Your financial data is unavailable right now. Please try again.'
+          : await _gemini.getFinancialAdvice(message, _context!);
+    } catch (_) {
+      response = 'Monivo AI is unavailable right now. Please try again.';
+    }
 
     if (mounted) {
       setState(() {
@@ -526,7 +564,8 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
       );
     }
 
-    final bottomSheetHeight = isKeyboardVisible ? screenHeight * 0.9 : screenHeight * 0.8;
+    final bottomSheetHeight =
+        isKeyboardVisible ? screenHeight * 0.9 : screenHeight * 0.8;
 
     return Container(
       height: bottomSheetHeight,
@@ -541,7 +580,8 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: themeProvider.primaryColor,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(20)),
             ),
             child: Row(
               children: [
@@ -549,7 +589,7 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(Icons.chat, color: Colors.white, size: 20),
@@ -590,77 +630,91 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
           Expanded(
             child: _messages.isEmpty
                 ? SingleChildScrollView(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(height: screenHeight * 0.05),
-                  Container(
-                    width: screenWidth * 0.2,
-                    height: screenWidth * 0.2,
-                    constraints: const BoxConstraints(maxWidth: 80, maxHeight: 80),
-                    decoration: BoxDecoration(
-                      color: themeProvider.primaryColor.withOpacity(0.1),
-                      shape: BoxShape.circle,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(height: screenHeight * 0.05),
+                        Container(
+                          width: screenWidth * 0.2,
+                          height: screenWidth * 0.2,
+                          constraints:
+                              const BoxConstraints(maxWidth: 80, maxHeight: 80),
+                          decoration: BoxDecoration(
+                            color: themeProvider.primaryColor
+                                .withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.chat,
+                            size: screenWidth * 0.1,
+                            color: themeProvider.primaryColor,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Ask me anything about your finances!',
+                          style: TextStyle(fontSize: 14, color: Colors.grey),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 24),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.center,
+                            children: _suggestions
+                                .map((s) =>
+                                    _buildSuggestionChip(s, themeProvider))
+                                .toList(),
+                          ),
+                        ),
+                        SizedBox(height: screenHeight * 0.05),
+                      ],
                     ),
-                    child: Icon(
-                      Icons.chat,
-                      size: screenWidth * 0.1,
-                      color: themeProvider.primaryColor,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Ask me anything about your finances!',
-                    style: TextStyle(fontSize: 14, color: Colors.grey),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.center,
-                      children: _suggestions.map((s) => _buildSuggestionChip(s, themeProvider)).toList(),
-                    ),
-                  ),
-                  SizedBox(height: screenHeight * 0.05),
-                ],
-              ),
-            )
+                  )
                 : ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final msg = _messages[index];
-                final isUser = msg['role'] == 'user';
-                return Align(
-                  alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    constraints: BoxConstraints(
-                      maxWidth: screenWidth * 0.75,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isUser ? themeProvider.primaryColor : Colors.grey[200],
-                      borderRadius: BorderRadius.circular(16).copyWith(
-                        bottomRight: isUser ? const Radius.circular(4) : const Radius.circular(16),
-                        bottomLeft: isUser ? const Radius.circular(16) : const Radius.circular(4),
-                      ),
-                    ),
-                    child: Text(
-                      msg['content']!,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isUser ? Colors.white : Colors.black87,
-                      ),
-                    ),
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, index) {
+                      final msg = _messages[index];
+                      final isUser = msg['role'] == 'user';
+                      return Align(
+                        alignment: isUser
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          constraints: BoxConstraints(
+                            maxWidth: screenWidth * 0.75,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isUser
+                                ? themeProvider.primaryColor
+                                : Colors.grey[200],
+                            borderRadius: BorderRadius.circular(16).copyWith(
+                              bottomRight: isUser
+                                  ? const Radius.circular(4)
+                                  : const Radius.circular(16),
+                              bottomLeft: isUser
+                                  ? const Radius.circular(16)
+                                  : const Radius.circular(4),
+                            ),
+                          ),
+                          child: Text(
+                            msg['content']!,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: isUser ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
 
           // Loading indicator
@@ -673,7 +727,7 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
                     width: 24,
                     height: 24,
                     decoration: BoxDecoration(
-                      color: themeProvider.primaryColor.withOpacity(0.1),
+                      color: themeProvider.primaryColor.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
                     child: const Center(
@@ -721,7 +775,8 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
                       ),
                       filled: true,
                       fillColor: Colors.grey[100],
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
                     ),
                     onSubmitted: (_) => _sendMessage(_messageController.text),
                     textInputAction: TextInputAction.send,
@@ -737,7 +792,8 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
                       color: themeProvider.primaryColor,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.send, color: Colors.white, size: 18),
+                    child:
+                        const Icon(Icons.send, color: Colors.white, size: 18),
                   ),
                 ),
               ],
@@ -754,9 +810,10 @@ class _AIChatBottomSheetState extends State<AIChatBottomSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: themeProvider.primaryColor.withOpacity(0.1),
+          color: themeProvider.primaryColor.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: themeProvider.primaryColor.withOpacity(0.3)),
+          border: Border.all(
+              color: themeProvider.primaryColor.withValues(alpha: 0.3)),
         ),
         child: Text(
           text,

@@ -10,9 +10,7 @@ import '../utils/app_colors.dart';
 import '../models/transaction.dart';
 import '../models/user_model.dart';
 import '../models/budget.dart';
-import '../services/storage_service.dart';
-import '../services/category_service.dart';
-import '../services/personality_service.dart';
+import '../services/dashboard_service.dart';
 import '../widgets/main_layout.dart';
 import '../widgets/currency_formatter.dart';
 import '../providers/theme_provider.dart';
@@ -21,15 +19,22 @@ import 'personality_insights_screen.dart';
 import 'analytics_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({Key? key}) : super(key: key);
+  final Future<DashboardData> Function() loadData;
+
+  const DashboardScreen({Key? key, this.loadData = DashboardService.load})
+      : super(key: key);
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  List<Transaction> _transactions = [];
-  List<Account> _accounts = [];
+  int _transactionCount = 0;
+  List<Transaction> _recentTransactions = [];
+  String _topCategory = 'N/A';
+  Future<void>? _loadFuture;
+  bool _hasData = false;
+  String? _loadError;
   List<Budget> _budgets = [];
   List<SavingsGoal> _goals = [];
   List<Category> _categories = [];
@@ -37,92 +42,82 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double _totalIncome = 0;
   double _totalExpenses = 0;
   double _currentBalance = 0;
-  bool _isLoading = true;
-  late Map<String, dynamic> _personalityAnalysis;
+  bool _isLoading = false;
+  Map<String, dynamic>? _personalityAnalysis;
 
   @override
   void initState() {
     super.initState();
+    final cached = DashboardService.cached;
+    if (cached != null) _applyData(cached);
+    DashboardService.changes.addListener(_onImportedTransaction);
     _loadData();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  void _onImportedTransaction() => _loadData();
 
+  @override
+  void dispose() {
+    DashboardService.changes.removeListener(_onImportedTransaction);
+    super.dispose();
+  }
+
+  void _applyData(DashboardData data) {
+    _user = data.user;
+    _transactionCount = data.transactionCount;
+    _recentTransactions = data.recentTransactions;
+    _topCategory = data.topCategory;
+    _budgets = data.budgets;
+    _goals = data.goals;
+    _categories = data.categories;
+    _totalIncome = data.income;
+    _totalExpenses = data.expenses;
+    _currentBalance = data.balance;
+    _personalityAnalysis = data.personality;
+    _hasData = true;
+  }
+
+  Future<void> _loadData() {
+    if (!mounted) return Future.value();
+    return _loadFuture ??=
+        _performLoad().whenComplete(() => _loadFuture = null);
+  }
+
+  Future<void> _performLoad() async {
+    setState(() {
+      _loadError = null;
+    });
     try {
-      final user = await StorageService.getUser();
-      final transactions = await StorageService.getTransactions();
-      final accounts = await StorageService.getAccounts();
-      final budgets = await StorageService.getBudgets();
-      final goals = await StorageService.getSavingsGoals();
-      final categories = await StorageService.getCategories();
-
-      final now = DateTime.now();
-      final currentMonthTransactions = transactions.where((t) =>
-      t.date.month == now.month && t.date.year == now.year);
-
-      final totalIncome = currentMonthTransactions
-          .where((t) => t.type == TransactionType.income)
-          .fold(0.0, (sum, t) => sum + t.amount);
-
-      final totalExpenses = currentMonthTransactions
-          .where((t) => t.type == TransactionType.expense)
-          .fold(0.0, (sum, t) => sum + t.amount);
-
-      final currentBalance = accounts.fold(0.0, (sum, acc) => sum + acc.balance);
-
-      _personalityAnalysis = PersonalityService.analyzeSpendingPersonality(
-        transactions: transactions,
-        budgets: budgets,
-        goals: goals,
-        monthlyIncome: totalIncome,
-        monthlyExpenses: totalExpenses,
-        totalBalance: currentBalance,
-        currency: user?.preferredCurrency,
-      );
-
-      if (mounted) {
-        setState(() {
-          _user = user;
-          _transactions = transactions;
-          _accounts = accounts;
-          _budgets = budgets;
-          _goals = goals;
-          _categories = categories;
-          _totalIncome = totalIncome;
-          _totalExpenses = totalExpenses;
-          _currentBalance = currentBalance;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      print('Error loading data: $e');
-      if (mounted) {
-        setState(() => _isLoading = false);
+      final data = await widget.loadData();
+      if (!mounted) return;
+      setState(() {
+        _applyData(data);
+      });
+    } catch (error, stack) {
+      debugPrint('Dashboard load failed: $error\n$stack');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _loadError = 'Unable to load your dashboard. Please try again.';
+      });
+      if (_hasData) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error loading data: $e'),
-            backgroundColor: AppColors.error,
-          ),
+              content: Text(_loadError!), backgroundColor: AppColors.error),
         );
       }
     }
   }
 
   Future<void> _refreshData() async {
+    DashboardService.clearCache();
     await _loadData();
-  }
-
-  List<Transaction> get _recentTransactions {
-    final sorted = List<Transaction>.from(_transactions)
-      ..sort((a, b) => b.date.compareTo(a.date));
-    return sorted.take(5).toList();
   }
 
   String _getCategoryIcon(String categoryName) {
     try {
       final category = _categories.firstWhere(
-            (c) => c.name == categoryName,
+        (c) => c.name == categoryName,
         orElse: () => Category(
           id: 'temp',
           name: categoryName,
@@ -182,7 +177,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return AppColors.accentTeal;
   }
 
-  Widget _buildBalanceChip(String label, String amount, IconData icon, Color color) {
+  Widget _buildBalanceChip(
+      String label, String amount, IconData icon, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
@@ -248,7 +244,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const Spacer(),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 11, color: AppColors.textLight),
+                  style:
+                      const TextStyle(fontSize: 11, color: AppColors.textLight),
                 ),
               ],
             ),
@@ -266,7 +263,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 4),
             Text(
               title,
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style:
+                  const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -274,7 +272,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildSpendingInsights(Currency currency, ThemeProvider themeProvider) {
+  Widget _buildSpendingInsights(
+      Currency currency, ThemeProvider themeProvider) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -331,12 +330,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 16),
           Row(
             children: [
+              // Top Category
               Expanded(
-                child: _buildInsightItem(
-                  'Top Category',
-                  _getTopCategory(),
-                  Icons.trending_up,
-                  Colors.orange,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.trending_up,
+                          color: Colors.orange, size: 18),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _topCategory,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Top Category',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Container(
@@ -344,15 +378,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 height: 40,
                 color: Colors.grey[200],
               ),
+              // Daily Avg - Shifted to the right with icon
               Expanded(
-                child: _buildInsightItem(
-                  'Daily Avg',
-                  CurrencyFormatter.format(
-                      _totalExpenses / (DateTime.now().day > 0 ? DateTime.now().day : 1),
-                      currency
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: themeProvider.primaryColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Icons.calendar_today,
+                            color: themeProvider.primaryColor, size: 18),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              CurrencyFormatter.format(
+                                  _totalExpenses /
+                                      (DateTime.now().day > 0
+                                          ? DateTime.now().day
+                                          : 1),
+                                  currency),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                            const SizedBox(height: 2),
+                            const Text(
+                              'Daily Avg',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  Icons.calendar_today,
-                  themeProvider.primaryColor,
                 ),
               ),
             ],
@@ -362,7 +436,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildInsightItem(String label, String value, IconData icon, Color color) {
+  Widget _buildInsightItem(
+      String label, String value, IconData icon, Color color) {
     return Row(
       children: [
         Container(
@@ -382,7 +457,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Text(
                 value,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
@@ -403,12 +478,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildPersonalitySection(Currency currency, ThemeProvider themeProvider) {
-    final primaryPersonality = _personalityAnalysis['primary'] as String;
-    final secondaryPersonality = _personalityAnalysis['secondary'] as String;
-    final reasoning = _personalityAnalysis['reasoning'] as String;
-    final scores = _personalityAnalysis['scores'] as Map<String, double>;
-    final metrics = _personalityAnalysis['metrics'] as Map<String, dynamic>;
+  Widget _buildPersonalitySection(
+      Currency currency, ThemeProvider themeProvider) {
+    final primaryPersonality = _personalityAnalysis!['primary'] as String;
+    final secondaryPersonality = _personalityAnalysis!['secondary'] as String;
+    final reasoning = _personalityAnalysis!['reasoning'] as String;
+    final scores = _personalityAnalysis!['scores'] as Map<String, double>;
+    final metrics = _personalityAnalysis!['metrics'] as Map<String, dynamic>;
     final topTraits = _getTopTraits(scores);
 
     return Container(
@@ -576,13 +652,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   child: Column(
                     children: [
-                      ...topTraits.map((trait) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _buildTraitMeter(
-                          trait['name'] as String,
-                          trait['score'] as double,
-                        ),
-                      )).toList(),
+                      ...topTraits
+                          .map((trait) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _buildTraitMeter(
+                                  trait['name'] as String,
+                                  trait['score'] as double,
+                                ),
+                              ))
+                          .toList(),
                       const SizedBox(height: 12),
                       Text(
                         reasoning,
@@ -605,13 +683,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         'View Full Analysis',
                         Icons.trending_up,
                         themeProvider,
-                            () {
+                        () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) => PersonalityInsightsScreen(
-                                analysis: _personalityAnalysis,
-                                currency: _user?.preferredCurrency ?? Currency.npr,
+                                analysis: _personalityAnalysis!,
+                                currency:
+                                    _user?.preferredCurrency ?? Currency.npr,
                               ),
                             ),
                           );
@@ -739,7 +818,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildActionButton(String label, IconData icon, ThemeProvider themeProvider, VoidCallback onTap) {
+  Widget _buildActionButton(String label, IconData icon,
+      ThemeProvider themeProvider, VoidCallback onTap) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -817,7 +897,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
           const SizedBox(height: 16),
-
           Row(
             children: [
               Container(
@@ -874,11 +953,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ],
           ),
-
           const SizedBox(height: 12),
           const Divider(height: 1),
           const SizedBox(height: 12),
-
           Row(
             children: [
               Container(
@@ -935,7 +1012,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ],
           ),
-
           if (_budgets.isNotEmpty || _goals.isNotEmpty) ...[
             const SizedBox(height: 16),
             Row(
@@ -945,7 +1021,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     'Add Money',
                     Icons.add_circle,
                     themeProvider.primaryColor,
-                        () {
+                    () {
                       if (_goals.isNotEmpty) {
                         Navigator.pushNamed(context, '/budgets');
                       } else {
@@ -965,7 +1041,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     'Adjust Budget',
                     Icons.tune,
                     _getSecondaryColor(themeProvider.primaryColor),
-                        () {
+                    () {
                       Navigator.pushNamed(context, '/budgets');
                     },
                   ),
@@ -978,7 +1054,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildQuickActionButton(String label, IconData icon, Color color, VoidCallback onTap) {
+  Widget _buildQuickActionButton(
+      String label, IconData icon, Color color, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -1012,7 +1089,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildRecentTransactions(Currency currency, ThemeProvider themeProvider) {
+  Widget _buildRecentTransactions(
+      Currency currency, ThemeProvider themeProvider) {
     final recentTransactions = _recentTransactions;
 
     return Container(
@@ -1042,7 +1120,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   color: AppColors.textPrimary,
                 ),
               ),
-              if (_transactions.isNotEmpty)
+              if (_transactionCount > 0)
                 TextButton(
                   onPressed: () {
                     Navigator.pushNamed(context, '/transactions');
@@ -1055,8 +1133,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
           const SizedBox(height: 16),
-
-          if (_transactions.isEmpty)
+          if (_transactionCount == 0)
             Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 32),
@@ -1096,7 +1173,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
                       onPressed: () async {
-                        final result = await Navigator.pushNamed(context, '/add-transaction');
+                        final result = await Navigator.pushNamed(
+                            context, '/add-transaction');
                         if (result == true) {
                           await _refreshData();
                         }
@@ -1138,12 +1216,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ...recentTransactions.map((transaction) {
                   return _buildTransactionItem(transaction, currency);
                 }).toList(),
-                if (_transactions.length > 5)
+                if (_transactionCount > 5)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Center(
                       child: Text(
-                        '+ ${_transactions.length - 5} more transactions',
+                        '+ ${_transactionCount - 5} more transactions',
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.textLight,
@@ -1201,7 +1279,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    transaction.note.isNotEmpty ? transaction.note : 'No description',
+                    transaction.note.isNotEmpty
+                        ? transaction.note
+                        : 'No description',
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
@@ -1252,29 +1332,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  String _getTopCategory() {
-    if (_transactions.isEmpty) return 'N/A';
-    final expenseTransactions = _transactions
-        .where((t) => t.type == TransactionType.expense)
-        .toList();
-    if (expenseTransactions.isEmpty) return 'N/A';
-    final Map<String, double> categoryTotals = {};
-    for (var t in expenseTransactions) {
-      categoryTotals[t.category] = (categoryTotals[t.category] ?? 0) + t.amount;
-    }
-    return categoryTotals.entries
-        .reduce((a, b) => a.value > b.value ? a : b)
-        .key;
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
+    if (!_hasData) {
       return MainLayout(
         currentIndex: 0,
-        child: const Scaffold(
+        child: Scaffold(
           backgroundColor: AppColors.lightGray,
-          body: Center(child: CircularProgressIndicator()),
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_loadError ?? 'Preparing your finances...'),
+                if (_loadError != null) ...[
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                      onPressed: _loadData, child: const Text('Retry')),
+                ],
+              ],
+            ),
+          ),
         ),
       );
     }
@@ -1293,6 +1370,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Stack(
             children: [
               CustomScrollView(
+                key: const PageStorageKey('dashboard-scroll'),
+                physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverAppBar(
                     expandedHeight: 280,
@@ -1323,10 +1402,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           'Hi, ${_user?.name?.split(' ').first ?? 'User'}!',
@@ -1338,17 +1419,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          DateFormat('EEEE, MMMM d').format(DateTime.now()),
+                                          DateFormat('EEEE, MMMM d')
+                                              .format(DateTime.now()),
                                           style: TextStyle(
                                             fontSize: 14,
-                                            color: Colors.white.withOpacity(0.8),
+                                            color:
+                                                Colors.white.withOpacity(0.8),
                                           ),
                                         ),
                                       ],
                                     ),
                                     GestureDetector(
                                       onTap: () {
-                                        Navigator.pushNamed(context, '/profile');
+                                        Navigator.pushNamed(
+                                            context, '/profile');
                                       },
                                       child: Container(
                                         width: 48,
@@ -1358,16 +1442,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           shape: BoxShape.circle,
                                           image: _user?.profileImagePath != null
                                               ? DecorationImage(
-                                            image: FileImage(File(_user!.profileImagePath!)),
-                                            fit: BoxFit.cover,
-                                          )
+                                                  image: FileImage(File(_user!
+                                                      .profileImagePath!)),
+                                                  fit: BoxFit.cover,
+                                                )
                                               : null,
                                         ),
                                         child: _user?.profileImagePath == null
                                             ? const Icon(
-                                          Icons.person,
-                                          color: Colors.white,
-                                        )
+                                                Icons.person,
+                                                color: Colors.white,
+                                              )
                                             : null,
                                       ),
                                     ),
@@ -1385,7 +1470,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Text(
                                         'Current Balance',
@@ -1396,7 +1482,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                       const SizedBox(height: 8),
                                       Text(
-                                        CurrencyFormatter.format(_currentBalance, currency),
+                                        CurrencyFormatter.format(
+                                            _currentBalance, currency),
                                         style: const TextStyle(
                                           fontSize: 36,
                                           fontWeight: FontWeight.bold,
@@ -1409,7 +1496,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           Expanded(
                                             child: _buildBalanceChip(
                                               'Income',
-                                              CurrencyFormatter.format(_totalIncome, currency),
+                                              CurrencyFormatter.format(
+                                                  _totalIncome, currency),
                                               Icons.arrow_upward,
                                               Colors.green.shade700,
                                             ),
@@ -1418,7 +1506,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           Expanded(
                                             child: _buildBalanceChip(
                                               'Expenses',
-                                              CurrencyFormatter.format(_totalExpenses, currency),
+                                              CurrencyFormatter.format(
+                                                  _totalExpenses, currency),
                                               Icons.arrow_downward,
                                               Colors.red,
                                             ),
@@ -1445,7 +1534,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             Expanded(
                               child: _buildQuickStatCard(
                                 title: 'Monthly Savings',
-                                value: CurrencyFormatter.format(monthlySavings, currency),
+                                value: CurrencyFormatter.format(
+                                    monthlySavings, currency),
                                 icon: Icons.savings,
                                 color: Colors.green,
                                 subtitle: monthlySavings > 0
@@ -1455,8 +1545,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   final result = await Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (context) => const AnalyticsScreen(),
-                                      settings: const RouteSettings(arguments: {'tab': 'savings'}),
+                                      builder: (context) =>
+                                          const AnalyticsScreen(),
+                                      settings: const RouteSettings(
+                                          arguments: {'tab': 'savings'}),
                                     ),
                                   );
                                   if (result == true) await _refreshData();
@@ -1467,7 +1559,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             Expanded(
                               child: _buildQuickStatCard(
                                 title: 'Transactions',
-                                value: _transactions.length.toString(),
+                                value: _transactionCount.toString(),
                                 icon: Icons.swap_horiz,
                                 color: themeProvider.primaryColor,
                                 subtitle: 'Total',
@@ -1481,7 +1573,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         const SizedBox(height: 20),
                         _buildRecentTransactions(currency, themeProvider),
                         const SizedBox(height: 20),
-                        _buildPersonalitySection(currency, themeProvider),
+                        if (_personalityAnalysis != null)
+                          _buildPersonalitySection(currency, themeProvider),
                         const SizedBox(height: 20),
                         _buildBudgetAndGoalsSection(themeProvider),
                         const SizedBox(height: 20),
@@ -1507,8 +1600,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       builder: (context) => const AIChatBottomSheet(),
                     );
                   },
-                  backgroundColor: themeProvider.primaryColor, // Now uses theme color
-                  child: const Icon(Icons.chat, size: 32, color: Colors.white), // Changed icon to chat, size 32 to match add button
+                  backgroundColor:
+                      themeProvider.primaryColor, // Now uses theme color
+                  child: const Icon(Icons.chat,
+                      size: 32,
+                      color: Colors
+                          .white), // Changed icon to chat, size 32 to match add button
                 ),
               ),
               // Add Transaction Button - RIGHT SIDE
@@ -1518,7 +1615,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: FloatingActionButton(
                   heroTag: 'add_transaction',
                   onPressed: () async {
-                    final result = await Navigator.pushNamed(context, '/add-transaction');
+                    final result =
+                        await Navigator.pushNamed(context, '/add-transaction');
                     if (result == true) await _refreshData();
                   },
                   backgroundColor: themeProvider.primaryColor,
@@ -1550,7 +1648,8 @@ class _FinancialTipsCarouselState extends State<_FinancialTipsCarousel> {
     {
       'title': 'Investment Tips',
       'description': '10 Smart Year-End Financial Moves to Make Before 2026',
-      'url': 'https://www.futurefocusedwealth.com/blog/10-smart-year-end-financial-moves-before-2026/',
+      'url':
+          'https://www.futurefocusedwealth.com/blog/10-smart-year-end-financial-moves-before-2026/',
       'color': Colors.deepPurple,
       'icon': Icons.trending_up,
     },
@@ -1570,8 +1669,10 @@ class _FinancialTipsCarouselState extends State<_FinancialTipsCarousel> {
     },
     {
       'title': 'Unlock Your Creativity',
-      'description': 'Take a break from finances and explore artistic side with Aakriti',
-      'url': 'https://play.google.com/store/apps/details?id=com.sanjaya.aakriti',
+      'description':
+          'Take a break from finances and explore artistic side with Aakriti',
+      'url':
+          'https://play.google.com/store/apps/details?id=com.sanjaya.aakriti',
       'color': const Color(0xFFFF6B6B),
       'icon': Icons.brush,
     },
@@ -1586,7 +1687,12 @@ class _FinancialTipsCarouselState extends State<_FinancialTipsCarousel> {
 
   void _startAutoScroll() {
     _timer = Timer.periodic(const Duration(seconds: 4), (timer) {
-      if (_pageController.hasClients) {
+      if (mounted &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          TickerMode.of(context) &&
+          ModalRoute.of(context)?.isCurrent == true &&
+          _pageController.hasClients &&
+          !_pageController.position.isScrollingNotifier.value) {
         final nextPage = (_currentPage + 1) % _tips.length;
         _pageController.animateToPage(
           nextPage,
@@ -1618,6 +1724,7 @@ class _FinancialTipsCarouselState extends State<_FinancialTipsCarousel> {
   }
 
   void _showErrorSnackBar(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -1657,7 +1764,7 @@ class _FinancialTipsCarouselState extends State<_FinancialTipsCarousel> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(
                 _tips.length,
-                    (index) => AnimatedContainer(
+                (index) => AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
                   margin: const EdgeInsets.symmetric(horizontal: 4),
                   width: _currentPage == index ? 20 : 8,
@@ -1769,7 +1876,9 @@ class _FinancialTipsCarouselState extends State<_FinancialTipsCarousel> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                title == 'Unlock Your Creativity' ? 'Explore Now' : 'Learn More',
+                                title == 'Unlock Your Creativity'
+                                    ? 'Explore Now'
+                                    : 'Learn More',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: Colors.white.withOpacity(0.9),

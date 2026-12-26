@@ -34,7 +34,7 @@ class TermsScreen extends StatelessWidget {
             _buildSectionTitle('1. Acceptance of Terms'),
             const SizedBox(height: 8),
             _buildSectionContent(
-              'By downloading, accessing, or using Monivo ("the App"), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use the App.',
+              'By downloading, accessing, or using Monivo ("Smart Money Manager"), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use the App.',
             ),
             const SizedBox(height: 20),
             _buildSectionTitle('2. Description of Service'),
@@ -58,7 +58,7 @@ class TermsScreen extends StatelessWidget {
             _buildSectionTitle('5. User Conduct'),
             const SizedBox(height: 8),
             _buildSectionContent(
-              'You agree not to: (a) use the App for any illegal purpose; (b) attempt to gain unauthorized access to the App or its systems; (c) interfere with or disrupt the App\'s operation; (d) upload malicious code or content.',
+              'You agree not to: \n (a) use the App for any illegal purpose;\n (b) attempt to gain unauthorized access to the App or its systems;\n (c) interfere with or disrupt the App\'s operation;\n (d) upload malicious code or content.',
             ),
             const SizedBox(height: 20),
             _buildSectionTitle('6. Intellectual Property'),
@@ -93,7 +93,7 @@ class TermsScreen extends StatelessWidget {
             const SizedBox(height: 30),
             Center(
               child: Text(
-                'Last Updated: April 5, 2026',
+                'Last Updated: April 12, 2026',
                 style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textLight,

@@ -8,6 +8,8 @@ class Transaction {
   final String account;
   final String? attachmentPath;
   final bool isRecurring;
+  final String? sourcePackage;
+  bool get isAutoRecorded => id.startsWith('auto_');
 
   Transaction({
     required this.id,
@@ -19,6 +21,7 @@ class Transaction {
     required this.account,
     this.attachmentPath,
     this.isRecurring = false,
+    this.sourcePackage,
   });
 
   Map<String, dynamic> toJson() {
@@ -32,6 +35,7 @@ class Transaction {
       'account': account,
       'attachmentPath': attachmentPath,
       'isRecurring': isRecurring,
+      'sourcePackage': sourcePackage,
     };
   }
 
@@ -39,13 +43,16 @@ class Transaction {
     return Transaction(
       id: json['id'],
       amount: json['amount'].toDouble(),
-      type: json['type'] == 'income' ? TransactionType.income : TransactionType.expense,
+      type: json['type'] == 'income'
+          ? TransactionType.income
+          : TransactionType.expense,
       category: json['category'],
       note: json['note'],
       date: DateTime.parse(json['date']),
       account: json['account'],
       attachmentPath: json['attachmentPath'],
       isRecurring: json['isRecurring'] ?? false,
+      sourcePackage: json['sourcePackage'] as String?,
     );
   }
 }
@@ -89,7 +96,9 @@ class Category {
       name: json['name'],
       icon: json['icon'],
       color: json['color'],
-      type: json['type'] == 'income' ? TransactionType.income : TransactionType.expense,
+      type: json['type'] == 'income'
+          ? TransactionType.income
+          : TransactionType.expense,
       isDefault: json['isDefault'] ?? false,
     );
   }

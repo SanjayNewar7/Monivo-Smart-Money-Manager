@@ -5,12 +5,8 @@ import 'package:provider/provider.dart';
 import 'providers/theme_provider.dart';
 import 'screens/splash_screen.dart';
 import 'screens/login_screen.dart';
-import 'screens/dashboard_screen.dart';
-import 'screens/transactions_screen.dart';
 import 'screens/add_transaction_screen.dart';
-import 'screens/analytics_screen.dart';
-import 'screens/budgets_screen.dart';
-import 'screens/settings_screen.dart';
+import 'screens/main_tabs_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/spending_insights_screen.dart';
@@ -19,6 +15,7 @@ import 'services/notification_service.dart';
 import 'services/automatic_notification_service.dart';
 import 'services/auth_service.dart';
 import 'services/storage_service.dart';
+import 'services/transaction_import_service.dart';
 import 'screens/help_support_screen.dart';
 
 // Global navigator key for notification tap handling
@@ -29,14 +26,6 @@ bool _notificationsScheduled = false;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // STEP 1: Clear ALL existing notifications first (clean slate)
-  debugPrint('🧹 Cleaning up old notifications...');
-  await NotificationService().cancelAllNotifications();
-  debugPrint('✅ All old notifications cleared');
-
-  // Initialize notifications
-  await NotificationService().init();
 
   // Set the tap handler with all payload types
   NotificationService.onNotificationTap = (response) {
@@ -65,21 +54,13 @@ void main() async {
     });
   };
 
+  // REMOVED statusBarColor - FIX for Android 15
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
+      systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-
-  // Check notification permissions after a short delay
-  Future.delayed(const Duration(seconds: 2), () async {
-    final hasPermission = await NotificationService().requestPermissions();
-    debugPrint('📱 Notification permission: $hasPermission');
-
-    final hasExactAlarm = await NotificationService().checkExactAlarmPermission();
-    debugPrint('⏰ Exact alarm permission: $hasExactAlarm');
-  });
 
   // Load theme before running app
   runApp(await initializeApp());
@@ -93,10 +74,17 @@ Future<Widget> initializeApp() async {
   // Load saved theme
   await themeProvider.loadTheme();
 
-  // Schedule notifications on app start if user is logged in
-  // Add a small delay to let UI load first
-  Future.delayed(const Duration(milliseconds: 500), () {
-    _scheduleNotificationsOnStart();
+  // Render the app before optional platform/background work starts.
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    TransactionImportService.instance.start();
+    try {
+      await NotificationService().init();
+      await NotificationService().requestPermissions();
+      await NotificationService().checkExactAlarmPermission();
+      await _scheduleNotificationsOnStart();
+    } catch (error, stack) {
+      debugPrint('Notification startup failed: $error\n$stack');
+    }
   });
 
   // Return the app with the provider
@@ -112,7 +100,8 @@ Future<Widget> initializeApp() async {
 Future<void> _scheduleNotificationsOnStart() async {
   // PREVENT DUPLICATE SCHEDULING
   if (_notificationsScheduled) {
-    debugPrint('📱 Notifications already scheduled in this session, checking if reschedule needed...');
+    debugPrint(
+        '📱 Notifications already scheduled in this session, checking if reschedule needed...');
 
     // Still check if daily reminders need rescheduling
     try {
@@ -142,21 +131,10 @@ Future<void> _scheduleNotificationsOnStart() async {
 
     // Check if user has notifications enabled
     if (!user.notificationsEnabled) {
+      await NotificationService().cancelAllNotifications();
       debugPrint('📱 Notifications are disabled by user');
       return;
     }
-
-    // Get first name for notifications
-    final firstName = user.name.split(' ').first;
-
-    debugPrint('🔄 Starting fresh notification scheduling for ${user.name}...');
-
-    // Cancel all existing notifications to ensure clean slate
-    await NotificationService().cancelAllNotifications();
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    // Schedule fresh daily notifications (14 days only)
-    await NotificationService().scheduleExtendedDailyNotifications(firstName);
 
     // Load all data for other notification types
     final transactions = await StorageService.getTransactions();
@@ -182,14 +160,13 @@ Future<void> _scheduleNotificationsOnStart() async {
     // Final check of what's scheduled
     await NotificationService().printPendingNotifications();
     debugPrint('✅ All notifications scheduled successfully (30-day cycle)');
-
   } catch (e) {
     debugPrint('❌ Error scheduling notifications on start: $e');
   }
 }
 
 class BlueWalletApp extends StatelessWidget {
-  const BlueWalletApp({Key? key}) : super(key: key);
+  const BlueWalletApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -234,12 +211,12 @@ class BlueWalletApp extends StatelessWidget {
         '/': (context) => const SplashScreen(),
         '/login': (context) => const LoginScreen(),
         '/onboarding': (context) => const OnboardingScreen(),
-        '/dashboard': (context) => const DashboardScreen(),
-        '/transactions': (context) => const TransactionsScreen(),
+        '/dashboard': (context) => const MainTabsScreen(),
+        '/transactions': (context) => const MainTabsScreen(initialIndex: 1),
         '/add-transaction': (context) => const AddTransactionScreen(),
-        '/analytics': (context) => const AnalyticsScreen(),
-        '/budgets': (context) => const BudgetsScreen(),
-        '/settings': (context) => const SettingsScreen(),
+        '/analytics': (context) => const MainTabsScreen(initialIndex: 2),
+        '/budgets': (context) => const MainTabsScreen(initialIndex: 3),
+        '/settings': (context) => const MainTabsScreen(initialIndex: 4),
         '/profile': (context) => const ProfileScreen(),
         '/spending-insights': (context) => const SpendingInsightsScreen(),
         '/privacy-security': (context) => const PrivacySecurityScreen(),

@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:crypto/crypto.dart';
 import '../models/user_model.dart';
 import 'storage_service.dart';
+import 'dashboard_service.dart';
+import 'transaction_import_service.dart';
 
 class AuthService {
   static const String _usersKey = 'registered_users';
@@ -27,15 +30,13 @@ class AuthService {
   Future<void> setLoggedIn(String phone) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_currentUserPhoneKey, phone);
+    DashboardService.clearCache();
+    unawaited(TransactionImportService.instance.sync());
   }
 
   // Register a new user with password and security question
-  Future<bool> registerUser(
-      String phone,
-      String password,
-      String securityQuestion,
-      String securityAnswer
-      ) async {
+  Future<bool> registerUser(String phone, String password,
+      String securityQuestion, String securityAnswer) async {
     try {
       final prefs = await SharedPreferences.getInstance();
 
@@ -58,7 +59,8 @@ class AuthService {
         if (existingUser is Map) {
           final existingPassword = existingUser['password'];
           // If user already has a password, don't allow overwriting
-          if (existingPassword != null && existingPassword.toString().isNotEmpty) {
+          if (existingPassword != null &&
+              existingPassword.toString().isNotEmpty) {
             print('User already has a password set');
             return false;
           }
@@ -94,7 +96,8 @@ class AuthService {
     if (storedUsers == null || storedUsers.isEmpty) return false;
 
     try {
-      final Map<String, dynamic> userData = Map<String, dynamic>.from(jsonDecode(storedUsers));
+      final Map<String, dynamic> userData =
+          Map<String, dynamic>.from(jsonDecode(storedUsers));
       if (!userData.containsKey(phone)) return false;
 
       final userAuth = userData[phone];
@@ -240,7 +243,8 @@ class AuthService {
   }
 
   // Change password
-  Future<bool> changePassword(String phone, String oldPassword, String newPassword) async {
+  Future<bool> changePassword(
+      String phone, String oldPassword, String newPassword) async {
     try {
       // Verify old password first
       final isValid = await verifyPassword(phone, oldPassword);
@@ -320,6 +324,8 @@ class AuthService {
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_currentUserPhoneKey);
+    DashboardService.clearCache();
+    await TransactionImportService.setEnabled(false);
   }
 
   // Get current logged in user phone
@@ -344,7 +350,8 @@ class AuthService {
     if (storedUsers == null || storedUsers.isEmpty) return false;
 
     try {
-      final Map<String, dynamic> userData = Map<String, dynamic>.from(jsonDecode(storedUsers));
+      final Map<String, dynamic> userData =
+          Map<String, dynamic>.from(jsonDecode(storedUsers));
       return userData.containsKey(phone);
     } catch (e) {
       print('Error checking if user exists: $e');
@@ -362,7 +369,8 @@ class AuthService {
     if (storedUsers == null || storedUsers.isEmpty) return null;
 
     try {
-      final Map<String, dynamic> userData = Map<String, dynamic>.from(jsonDecode(storedUsers));
+      final Map<String, dynamic> userData =
+          Map<String, dynamic>.from(jsonDecode(storedUsers));
       if (!userData.containsKey(phone)) return null;
 
       final userAuth = userData[phone];

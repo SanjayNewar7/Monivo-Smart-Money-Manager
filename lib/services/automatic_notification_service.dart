@@ -8,11 +8,11 @@ import 'personality_service.dart';
 import 'dart:math';
 
 class AutomaticNotificationService {
-  static const int _baseId = 10000; // IDs for automatic notifications
   final Random _random = Random();
 
   // Flag to track if notifications have been scheduled in this session
-  static bool _isScheduled = false;
+  static String? _scheduledUserId;
+  static Future<void>? _scheduling;
 
   /// Cancel all previously scheduled automatic notifications and
   /// schedule new ones based on current data.
@@ -22,8 +22,37 @@ class AutomaticNotificationService {
     required List<Budget> budgets,
     required List<SavingsGoal> goals,
   }) async {
+    // Serialize scheduling so startup/settings cannot cancel each other's work.
+    while (_scheduling != null) {
+      try {
+        await _scheduling;
+      } catch (_) {
+        // A failed run must not prevent a later retry.
+      }
+    }
+    final pending = _schedule(user: user, transactions: transactions,
+        budgets: budgets, goals: goals);
+    _scheduling = pending;
+    try {
+      await pending;
+    } finally {
+      _scheduling = null;
+    }
+  }
+
+  Future<void> _schedule({
+    required UserProfile user,
+    required List<Transaction> transactions,
+    required List<Budget> budgets,
+    required List<SavingsGoal> goals,
+  }) async {
+    if (!user.notificationsEnabled) {
+      await NotificationService().cancelAllNotifications();
+      _scheduledUserId = null;
+      return;
+    }
     // PREVENT DUPLICATE SCHEDULING
-    if (_isScheduled) {
+    if (_scheduledUserId == user.id) {
       debugPrint('📱 Notifications already scheduled in this session, skipping...');
 
       // Still check if daily reminders need rescheduling
@@ -32,19 +61,10 @@ class AutomaticNotificationService {
       return;
     }
 
-    // If notifications are globally disabled, cancel everything and exit.
-    if (!user.notificationsEnabled) {
-      await NotificationService().cancelNotificationsInRange(_baseId, _baseId + 9999);
-      return;
-    }
-
     debugPrint('🔄 Starting fresh notification scheduling...');
 
     // Cancel ALL existing notifications first to prevent duplicates
     await NotificationService().cancelAllNotifications();
-
-    // Small delay to ensure cancellation completes
-    await Future.delayed(const Duration(milliseconds: 500));
 
     // Get first name only
     final firstName = user.name.split(' ').first;
@@ -68,7 +88,7 @@ class AutomaticNotificationService {
     await _scheduleMotivationalReminders(firstName, metrics, days: 30);
 
     // Mark as scheduled
-    _isScheduled = true;
+    _scheduledUserId = user.id;
 
     // Print pending notifications for debugging
     await NotificationService().printPendingNotifications();

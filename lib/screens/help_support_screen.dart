@@ -1012,7 +1012,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> with SingleTicker
                           ),
                           SizedBox(height: 4),
                           Text(
-                            'Monivo v1.0.8',
+                            'Monivo v1.0.10',
                             style: TextStyle(
                               fontSize: 13,
                               color: AppColors.textSecondary,
@@ -1035,7 +1035,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> with SingleTicker
                       width: 1,
                       color: Colors.grey[300],
                     ),
-                    _buildInfoItem('Last Update', '5 April 2026'),
+                    _buildInfoItem('Last Update', '12 April 2026'),
                   ],
                 ),
               ],

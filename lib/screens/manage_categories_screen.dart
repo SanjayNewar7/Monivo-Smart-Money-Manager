@@ -50,44 +50,68 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
     String selectedIcon = '📦';
     Color selectedColor = AppColors.primaryBlue;
 
-    // EXPANDED ICONS LIST - 50+ common icons for categories
+    // EXPANDED ICONS LIST - 150+ common icons for categories
     final List<String> icons = [
-      // Food & Dining (8)
+      // Fruits & Vegetables (10)
+      '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍒',
+      '🥝', '🍑', '🥭', '🍍', '🥥', '🥑', '🍆', '🥔', '🥕', '🌽',
+      '🌶️', '🥒', '🥬', '🥦', '🧄', '🧅', '🍄',
+
+      // Food & Dining (15)
       '🍕', '🍔', '🍟', '🌭', '🍿', '🥗', '🍜', '🍣', '🍱', '🥘',
       '🍲', '🥪', '🌮', '🥙', '🍳', '🥓', '🍗', '🥩', '🍝', '☕',
-      '🧋', '🥤', '🍺', '🍷', '🥂', '🧃',
+      '🧋', '🥤', '🍺', '🍷', '🥂', '🧃', '🍦', '🍩', '🍪', '🎂',
+      '🍰', '🧁', '🍫', '🍬', '🍭', '🍮',
 
-      // Shopping (8)
-      '🛍️', '👕', '👖', '👗', '👔', '🧥', '👟', '👠', '👜', '💼',
-      '👓', '🧦', '🧢', '💍', '⌚', '📱', '💻', '🖥️', '📷', '🎧',
+      // Travel & Transport (15)
+      '✈️', '🚗', '🚕', '🚌', '🚎', '🏎️', '🚲', '🛵', '🚆', '🚢',
+      '⛽', '🅿️', '🚦', '🚧', '🗺️', '🧭', '🏨', '🏖️', '⛰️', '🏔️',
+      '🌊', '🏝️', '🎒', '🧳', '🚀', '🛸', '🚁', '🛳️', '🚤', '🚲',
 
-      // Transport (6)
-      '🚗', '🚕', '🚌', '🚎', '🏎️', '🚲', '🛵', '🚆', '✈️', '🚢',
-      '⛽', '🅿️', '🚦', '🚧',
+      // People & Person (10)
+      '👤', '👥', '🧑', '👨', '👩', '🧒', '👶', '👵', '👴', '🧓',
+      '👔', '👕', '👖', '👗', '👘', '👙', '👚', '👛', '👜', '💼',
+      '🎓', '👑', '💍', '👓', '🧦', '🧢', '👟', '🥾', '🧤', '🧣',
 
-      // Home & Utilities (8)
-      '🏠', '🏢', '🏡', '🏪', '💡', '🔦', '🔌', '💧', '🔥', '❄️',
-      '🧹', '🧺', '🔨', '🛠️', '🧰', '🚪',
+      // Building & Home (12)
+      '🏠', '🏡', '🏢', '🏣', '🏤', '🏥', '🏦', '🏨', '🏩', '🏪',
+      '🏫', '🏬', '🏭', '🏯', '🏰', '💒', '🗼', '🗽', '🏛️', '🕌',
+      '🕍', '⛪', '🏗️', '🏘️', '🏚️', '🏜️', '🏝️', '🏞️',
 
-      // Entertainment (8)
+      // Shopping (10)
+      '🛍️', '🛒', '💎', '💍', '⌚', '📱', '💻', '🖥️', '📷', '🎧',
+      '🎮', '📺', '🔊', '💡', '🔦', '🕯️', '🧸', '🎁', '💄', '🧴',
+
+      // Entertainment (12)
       '🎬', '🎮', '🎯', '🎲', '♟️', '🎨', '🎭', '🎪', '🎟️', '🎫',
       '🏟️', '🎡', '🎢', '🎠', '🏊', '⚽', '🏀', '🏈', '⚾', '🎾',
+      '🏐', '🏉', '🎱', '🏓', '🏸', '🥊', '🎣', '🎽', '🥋', '⛳',
 
-      // Health & Wellness (6)
+      // Health & Wellness (10)
       '🏥', '💊', '🩺', '💉', '🦷', '👁️', '🧠', '❤️', '🫀', '🧘',
-      '🏋️', '🚴', '🤸', '🧖', '💆', '💇',
+      '🏋️', '🚴', '🤸', '🧖', '💆', '💇', '🧴', '🩹', '🩺', '🧬',
 
-      // Education (5)
+      // Education (8)
       '📚', '✏️', '📝', '📖', '🎓', '📌', '📍', '📎', '📏', '📐',
+      '📓', '📒', '📔', '📕', '📗', '📘', '📙', '🗂️', '📁', '📂',
 
-      // Finance (8)
+      // Finance & Money (12)
       '💰', '💵', '💴', '💶', '💷', '💳', '🏦', '📈', '📉', '⚖️',
-      '🧾', '📊', '📋', '📁',
+      '🧾', '📊', '📋', '📁', '💎', '🏆', '📉', '📈', '💹', '💲',
 
-      // Miscellaneous (10)
+      // Pets & Animals (10)
+      '🐕', '🐈', '🐁', '🐟', '🐠', '🐡', '🐢', '🐇', '🐦', '🐒',
+      '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐸',
+
+      // Nature & Weather (10)
+      '🌞', '🌙', '☁️', '⛅', '🌧️', '🌨️', '🌩️', '⚡', '💨', '🌪️',
+      '🌈', '❄️', '🔥', '💧', '🌊', '🌍', '🌎', '🌏', '🌱', '🌿',
+
+      // Miscellaneous (16)
       '🎁', '✨', '💫', '⭐', '🌟', '💥', '🔥', '💧', '❄️', '🌈',
       '☀️', '🌙', '☁️', '⛅', '🌧️', '🌨️', '🌩️', '⚡', '💨', '🌪️',
-      '🌍', '🌎', '🌏', '🗺️', '🧭', '⏰', '⌛', '📅', '📆', '🔔'
+      '🌍', '🌎', '🌏', '🗺️', '🧭', '⏰', '⌛', '📅', '📆', '🔔',
+      '🔒', '🔓', '🔑', '🧨', '🎈', '🎉', '🎊', '🎀', '🏆', '🥇',
     ];
 
     // Common colors for categories
@@ -107,6 +131,11 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
       const Color(0xFF52B788), // Green
       const Color(0xFF74C69D), // Light Green
       const Color(0xFF40916C), // Dark Green
+      const Color(0xFFE76F51), // Coral
+      const Color(0xFF2A9D8F), // Teal Green
+      const Color(0xFFE9C46A), // Yellow Gold
+      const Color(0xFFF4A261), // Sandy Orange
+      const Color(0xFF264653), // Dark Blue Gray
     ];
 
     return showDialog(
@@ -119,7 +148,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
             insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
             child: Container(
               width: double.infinity,
-              constraints: const BoxConstraints(maxWidth: 400),
+              constraints: const BoxConstraints(maxWidth: 500),
               child: Material(
                 color: Colors.transparent,
                 child: Container(
@@ -137,7 +166,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Header with gradient - FIXED: Icons and text now white
+                      // Header with gradient
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
@@ -170,7 +199,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                 type == TransactionType.income
                                     ? Icons.trending_up
                                     : Icons.shopping_bag,
-                                color: Colors.white, // FIXED: White icon
+                                color: Colors.white,
                                 size: 24,
                               ),
                             ),
@@ -181,7 +210,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.white, // FIXED: White text
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
@@ -195,7 +224,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                 ),
                                 child: const Icon(
                                   Icons.close,
-                                  color: Colors.white, // FIXED: White close icon
+                                  color: Colors.white,
                                   size: 16,
                                 ),
                               ),
@@ -270,7 +299,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
 
                                 const SizedBox(height: 20),
 
-                                // Icon Selection - Now with more icons
+                                // Icon Selection - Now with 150+ icons
                                 const Text(
                                   'Select Icon',
                                   style: TextStyle(
@@ -280,8 +309,12 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                   ),
                                 ),
                                 const SizedBox(height: 12),
-                                SizedBox(
-                                  height: 200, // Increased height for more icons
+                                Container(
+                                  height: 300,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.lightGray,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                   child: GridView.builder(
                                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: 6,
@@ -304,7 +337,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                                 ? (type == TransactionType.income
                                                 ? AppColors.success
                                                 : AppColors.primaryBlue)
-                                                : AppColors.lightGray,
+                                                : Colors.white,
                                             borderRadius: BorderRadius.circular(12),
                                             border: Border.all(
                                               color: isSelected
@@ -316,7 +349,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                           child: Center(
                                             child: Text(
                                               icon,
-                                              style: const TextStyle(fontSize: 20),
+                                              style: const TextStyle(fontSize: 24),
                                             ),
                                           ),
                                         ),
@@ -559,69 +592,42 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
     );
   }
 
+  // The rest of your existing methods (_editCategory, _deleteCategory, etc.) remain the same...
+
   Future<void> _editCategory(Category category) async {
     final nameController = TextEditingController(text: category.name);
     final formKey = GlobalKey<FormState>();
     String selectedIcon = category.icon;
     Color selectedColor = _parseColor(category.color);
 
-    // EXPANDED ICONS LIST - Same expanded list for edit
+    // Same expanded icons list for edit
     final List<String> icons = [
-      // Food & Dining (8)
+      '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍒',
+      '🥝', '🍑', '🥭', '🍍', '🥥', '🥑', '🍆', '🥔', '🥕', '🌽',
       '🍕', '🍔', '🍟', '🌭', '🍿', '🥗', '🍜', '🍣', '🍱', '🥘',
-      '🍲', '🥪', '🌮', '🥙', '🍳', '🥓', '🍗', '🥩', '🍝', '☕',
-      '🧋', '🥤', '🍺', '🍷', '🥂', '🧃',
-
-      // Shopping (8)
-      '🛍️', '👕', '👖', '👗', '👔', '🧥', '👟', '👠', '👜', '💼',
-      '👓', '🧦', '🧢', '💍', '⌚', '📱', '💻', '🖥️', '📷', '🎧',
-
-      // Transport (6)
-      '🚗', '🚕', '🚌', '🚎', '🏎️', '🚲', '🛵', '🚆', '✈️', '🚢',
-      '⛽', '🅿️', '🚦', '🚧',
-
-      // Home & Utilities (8)
-      '🏠', '🏢', '🏡', '🏪', '💡', '🔦', '🔌', '💧', '🔥', '❄️',
-      '🧹', '🧺', '🔨', '🛠️', '🧰', '🚪',
-
-      // Entertainment (8)
+      '✈️', '🚗', '🚕', '🚌', '🚎', '🏎️', '🚲', '🛵', '🚆', '🚢',
+      '👤', '👥', '🧑', '👨', '👩', '🧒', '👶', '👵', '👴', '🧓',
+      '🏠', '🏡', '🏢', '🏣', '🏤', '🏥', '🏦', '🏨', '🏩', '🏪',
+      '🛍️', '🛒', '💎', '💍', '⌚', '📱', '💻', '🖥️', '📷', '🎧',
       '🎬', '🎮', '🎯', '🎲', '♟️', '🎨', '🎭', '🎪', '🎟️', '🎫',
-      '🏟️', '🎡', '🎢', '🎠', '🏊', '⚽', '🏀', '🏈', '⚾', '🎾',
-
-      // Health & Wellness (6)
       '🏥', '💊', '🩺', '💉', '🦷', '👁️', '🧠', '❤️', '🫀', '🧘',
-      '🏋️', '🚴', '🤸', '🧖', '💆', '💇',
-
-      // Education (5)
       '📚', '✏️', '📝', '📖', '🎓', '📌', '📍', '📎', '📏', '📐',
-
-      // Finance (8)
       '💰', '💵', '💴', '💶', '💷', '💳', '🏦', '📈', '📉', '⚖️',
-      '🧾', '📊', '📋', '📁',
-
-      // Miscellaneous (10)
+      '🐕', '🐈', '🐁', '🐟', '🐠', '🐡', '🐢', '🐇', '🐦', '🐒',
+      '🌞', '🌙', '☁️', '⛅', '🌧️', '🌨️', '🌩️', '⚡', '💨', '🌪️',
       '🎁', '✨', '💫', '⭐', '🌟', '💥', '🔥', '💧', '❄️', '🌈',
       '☀️', '🌙', '☁️', '⛅', '🌧️', '🌨️', '🌩️', '⚡', '💨', '🌪️',
-      '🌍', '🌎', '🌏', '🗺️', '🧭', '⏰', '⌛', '📅', '📆', '🔔'
+      '🌍', '🌎', '🌏', '🗺️', '🧭', '⏰', '⌛', '📅', '📆', '🔔',
     ];
 
-    // Common colors for categories
     final List<Color> colors = [
-      const Color(0xFFFF6B6B), // Red
-      const Color(0xFF4ECDC4), // Teal
-      const Color(0xFF45B7D1), // Blue
-      const Color(0xFFFFA07A), // Orange
-      const Color(0xFFDDA15E), // Gold
-      const Color(0xFFBC6C25), // Brown
-      const Color(0xFF606C38), // Olive
-      const Color(0xFF9C89B8), // Purple
-      const Color(0xFFF2C14E), // Yellow
-      const Color(0xFFE5989B), // Pink
-      const Color(0xFFB5838D), // Mauve
-      const Color(0xFF6D6875), // Gray
-      const Color(0xFF52B788), // Green
-      const Color(0xFF74C69D), // Light Green
-      const Color(0xFF40916C), // Dark Green
+      const Color(0xFFFF6B6B), const Color(0xFF4ECDC4), const Color(0xFF45B7D1),
+      const Color(0xFFFFA07A), const Color(0xFFDDA15E), const Color(0xFFBC6C25),
+      const Color(0xFF606C38), const Color(0xFF9C89B8), const Color(0xFFF2C14E),
+      const Color(0xFFE5989B), const Color(0xFFB5838D), const Color(0xFF6D6875),
+      const Color(0xFF52B788), const Color(0xFF74C69D), const Color(0xFF40916C),
+      const Color(0xFFE76F51), const Color(0xFF2A9D8F), const Color(0xFFE9C46A),
+      const Color(0xFFF4A261), const Color(0xFF264653),
     ];
 
     return showDialog(
@@ -634,7 +640,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
             insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
             child: Container(
               width: double.infinity,
-              constraints: const BoxConstraints(maxWidth: 400),
+              constraints: const BoxConstraints(maxWidth: 500),
               child: Material(
                 color: Colors.transparent,
                 child: Container(
@@ -652,7 +658,6 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Header with gradient - FIXED: Icons and text now white
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
@@ -685,7 +690,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                 category.type == TransactionType.income
                                     ? Icons.trending_up
                                     : Icons.shopping_bag,
-                                color: Colors.white, // FIXED: White icon
+                                color: Colors.white,
                                 size: 24,
                               ),
                             ),
@@ -696,7 +701,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.white, // FIXED: White text
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
@@ -710,7 +715,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                 ),
                                 child: const Icon(
                                   Icons.close,
-                                  color: Colors.white, // FIXED: White close icon
+                                  color: Colors.white,
                                   size: 16,
                                 ),
                               ),
@@ -718,8 +723,6 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                           ],
                         ),
                       ),
-
-                      // Form Content
                       Flexible(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.all(20),
@@ -728,7 +731,6 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Category Name Field
                                 const Text(
                                   'Category Name',
                                   style: TextStyle(
@@ -782,10 +784,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                     ),
                                   ),
                                 ),
-
                                 const SizedBox(height: 20),
-
-                                // Icon Selection
                                 const Text(
                                   'Select Icon',
                                   style: TextStyle(
@@ -795,8 +794,12 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                   ),
                                 ),
                                 const SizedBox(height: 12),
-                                SizedBox(
-                                  height: 200, // Increased height for more icons
+                                Container(
+                                  height: 300,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.lightGray,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                   child: GridView.builder(
                                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: 6,
@@ -819,7 +822,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                                 ? (category.type == TransactionType.income
                                                 ? AppColors.success
                                                 : AppColors.primaryBlue)
-                                                : AppColors.lightGray,
+                                                : Colors.white,
                                             borderRadius: BorderRadius.circular(12),
                                             border: Border.all(
                                               color: isSelected
@@ -831,7 +834,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                           child: Center(
                                             child: Text(
                                               icon,
-                                              style: const TextStyle(fontSize: 20),
+                                              style: const TextStyle(fontSize: 24),
                                             ),
                                           ),
                                         ),
@@ -839,10 +842,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                     },
                                   ),
                                 ),
-
                                 const SizedBox(height: 20),
-
-                                // Color Selection
                                 const Text(
                                   'Select Color',
                                   style: TextStyle(
@@ -901,10 +901,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                     },
                                   ),
                                 ),
-
                                 const SizedBox(height: 24),
-
-                                // Action Buttons
                                 Row(
                                   children: [
                                     Expanded(
@@ -918,13 +915,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                             borderRadius: BorderRadius.circular(12),
                                           ),
                                         ),
-                                        child: const Text(
-                                          'Cancel',
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
+                                        child: const Text('Cancel'),
                                       ),
                                     ),
                                     const SizedBox(width: 12),
@@ -932,7 +923,6 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                       child: ElevatedButton(
                                         onPressed: () async {
                                           if (formKey.currentState!.validate()) {
-                                            // Show loading indicator
                                             showDialog(
                                               context: context,
                                               barrierDismissible: false,
@@ -958,16 +948,10 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                                 await StorageService.saveCategories(categories);
                                               }
 
-                                              // Close loading dialog
                                               if (mounted) Navigator.pop(context);
-
-                                              // Close edit dialog
                                               if (mounted) Navigator.pop(context);
-
-                                              // Refresh the list
                                               await _loadCategories();
 
-                                              // Show success message
                                               if (mounted) {
                                                 ScaffoldMessenger.of(context).showSnackBar(
                                                   SnackBar(
@@ -991,7 +975,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                                         const Expanded(
                                                           child: Text(
                                                             'Category updated successfully!',
-                                                            style: const TextStyle(
+                                                            style: TextStyle(
                                                               fontSize: 13,
                                                               fontWeight: FontWeight.w600,
                                                             ),
@@ -1012,28 +996,11 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                                 );
                                               }
                                             } catch (e) {
-                                              if (mounted) Navigator.pop(context); // Close loading
+                                              if (mounted) Navigator.pop(context);
                                               ScaffoldMessenger.of(context).showSnackBar(
                                                 SnackBar(
-                                                  content: Row(
-                                                    children: [
-                                                      const Icon(
-                                                        Icons.error_outline,
-                                                        color: Colors.white,
-                                                        size: 18,
-                                                      ),
-                                                      const SizedBox(width: 10),
-                                                      Expanded(
-                                                        child: Text('Error: $e'),
-                                                      ),
-                                                    ],
-                                                  ),
+                                                  content: Text('Error: $e'),
                                                   backgroundColor: AppColors.error,
-                                                  behavior: SnackBarBehavior.floating,
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius: BorderRadius.circular(10),
-                                                  ),
-                                                  margin: const EdgeInsets.all(16),
                                                 ),
                                               );
                                             }
@@ -1050,13 +1017,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                           ),
                                           elevation: 0,
                                         ),
-                                        child: const Text(
-                                          'Save Changes',
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
+                                        child: const Text('Save Changes'),
                                       ),
                                     ),
                                   ],
@@ -1077,6 +1038,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
     );
   }
 
+  // Keep your existing _deleteCategory and _parseColor methods unchanged
   Future<void> _deleteCategory(Category category) async {
     if (category.isDefault) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1137,7 +1099,6 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Header - FIXED: White text and icons
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: const BoxDecoration(
@@ -1157,7 +1118,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                           ),
                           child: const Icon(
                             Icons.delete_outline,
-                            color: Colors.white, // FIXED: White icon
+                            color: Colors.white,
                             size: 24,
                           ),
                         ),
@@ -1168,15 +1129,13 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white, // FIXED: White text
+                              color: Colors.white,
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-
-                  // Content (unchanged)
                   Padding(
                     padding: const EdgeInsets.all(24),
                     child: Column(
@@ -1251,8 +1210,6 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 24),
-
-                        // Action Buttons
                         Row(
                           children: [
                             Expanded(
@@ -1266,20 +1223,13 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
-                                child: const Text(
-                                  'Cancel',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                                child: const Text('Cancel'),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: ElevatedButton(
                                 onPressed: () async {
-                                  // Show loading indicator
                                   showDialog(
                                     context: context,
                                     barrierDismissible: false,
@@ -1289,21 +1239,18 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                   );
 
                                   try {
-                                    // Delete the category
                                     final categories = await StorageService.getCategories();
                                     categories.removeWhere((c) => c.id == category.id);
                                     await StorageService.saveCategories(categories);
 
-                                    // Update any transactions using this category
                                     final transactions = await StorageService.getTransactions();
                                     final updatedTransactions = transactions.map((t) {
                                       if (t.category == category.name) {
-                                        // Create a new Transaction object with updated category
                                         return Transaction(
                                           id: t.id,
                                           amount: t.amount,
                                           type: t.type,
-                                          category: 'Other', // Changed category
+                                          category: 'Other',
                                           note: t.note,
                                           date: t.date,
                                           account: t.account,
@@ -1316,16 +1263,10 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
 
                                     await StorageService.saveTransactions(updatedTransactions);
 
-                                    // Close loading dialog
                                     if (mounted) Navigator.pop(context);
-
-                                    // Close delete dialog
                                     if (mounted) Navigator.pop(context);
-
-                                    // Refresh the list
                                     await _loadCategories();
 
-                                    // Show success message
                                     if (mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
@@ -1366,28 +1307,11 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                       );
                                     }
                                   } catch (e) {
-                                    if (mounted) Navigator.pop(context); // Close loading
+                                    if (mounted) Navigator.pop(context);
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                        content: Row(
-                                          children: [
-                                            const Icon(
-                                              Icons.error_outline,
-                                              color: Colors.white,
-                                              size: 18,
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: Text('Error: $e'),
-                                            ),
-                                          ],
-                                        ),
+                                        content: Text('Error: $e'),
                                         backgroundColor: AppColors.error,
-                                        behavior: SnackBarBehavior.floating,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        margin: const EdgeInsets.all(16),
                                       ),
                                     );
                                   }
@@ -1401,13 +1325,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
                                   ),
                                   elevation: 0,
                                 ),
-                                child: const Text(
-                                  'Delete',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                                child: const Text('Delete'),
                               ),
                             ),
                           ],
@@ -1434,31 +1352,31 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
     final themeProvider = Provider.of<ThemeProvider>(context);
 
     return MainLayout(
-      currentIndex: 4, // Settings tab
+      currentIndex: 4,
       child: Scaffold(
         backgroundColor: AppColors.lightGray,
         appBar: AppBar(
           title: const Text(
             'Manage Categories',
-            style: TextStyle(color: Colors.white), // FIXED: White title
+            style: TextStyle(color: Colors.white),
           ),
           backgroundColor: themeProvider.primaryColor,
-          foregroundColor: Colors.white, // FIXED: White foreground for all icons
+          foregroundColor: Colors.white,
           elevation: 0,
-          iconTheme: const IconThemeData(color: Colors.white), // FIXED: White back button
+          iconTheme: const IconThemeData(color: Colors.white),
           bottom: TabBar(
             controller: _tabController,
             indicatorColor: Colors.white,
             indicatorWeight: 3,
-            labelColor: Colors.white, // FIXED: White text for selected tab
-            unselectedLabelColor: Colors.white.withOpacity(0.7), // FIXED: Light white for unselected
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white.withOpacity(0.7),
             tabs: const [
               Tab(
-                icon: Icon(Icons.shopping_bag, color: Colors.white), // FIXED: White icon
+                icon: Icon(Icons.shopping_bag, color: Colors.white),
                 text: 'Expenses',
               ),
               Tab(
-                icon: Icon(Icons.trending_up, color: Colors.white), // FIXED: White icon
+                icon: Icon(Icons.trending_up, color: Colors.white),
                 text: 'Income',
               ),
             ],
@@ -1469,10 +1387,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> with Si
             : TabBarView(
           controller: _tabController,
           children: [
-            // Expense Categories Tab
             _buildCategoryList(_expenseCategories, TransactionType.expense),
-
-            // Income Categories Tab
             _buildCategoryList(_incomeCategories, TransactionType.income),
           ],
         ),
